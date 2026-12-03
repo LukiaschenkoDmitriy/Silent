@@ -5,7 +5,6 @@ namespace Silent\Core\WebDriver;
 use Silent\Core\CDPExecutor\CDPExecutorProviderInterface;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\HttpExecutor\HttpExecutorProviderInterface;
-use Silent\Core\ScopeBuilder\ScopeBuilder;
 use Silent\Core\WebSocket\WebSocketProviderInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 

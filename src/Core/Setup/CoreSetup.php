@@ -2,7 +2,7 @@
 
 namespace Silent\Core\Setup;
 
-use Override;
+use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\DTO\Capabilities\CapabilityMatch;
@@ -148,7 +148,7 @@ abstract class CoreSetup implements SetupInterface {
         return [];
     }
 
-    public static function init(ContainerBuilder $builder): SetupInterface
+    public static function init(ContainerBuilder $builder = new Container()): SetupInterface
     {
         ContainerLoader::loadSetup($builder, static::class);
         

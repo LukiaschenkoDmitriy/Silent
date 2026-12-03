@@ -2,8 +2,6 @@
 
 namespace Silent\Core\Registry;
 
-use Override;
-
 abstract class Registry implements RegistryInterface {
     private array $elements = [];
     private int $position = 0;

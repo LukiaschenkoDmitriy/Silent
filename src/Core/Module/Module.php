@@ -3,7 +3,6 @@
 namespace Silent\Core\Module;
 
 use Closure;
-use Override;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
 use Silent\Core\WebDriver\WebDriverInterface;
