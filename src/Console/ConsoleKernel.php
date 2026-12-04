@@ -2,6 +2,7 @@
 
 namespace Silent\Console;
 
+use Silent\Console\Module\ModuleFinder;
 use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
 use Symfony\Component\Console\Application;
@@ -11,6 +12,8 @@ use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
 use Symfony\Component\Console\DependencyInjection\AddConsoleCommandPass;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\Config\FileLocator;
 
 /**
  * Builds the console Application with commands taken from the DI container.
@@ -21,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  *   - any class marked with #[AsCommand] (invokable commands)
  *
  * Services are loaded from, in order:
- *   - Silent's own config/services.php
+ *   - Silent's own config/services.php and config/console.php (built-in commands)
  *   - <projectDir>/config/services.php, where users register their own commands
  *   - <projectDir>/modules/<Module>/config/services.php, for commands shipped with modules
  * Commands are lazy: a command is instantiated only when it runs.
@@ -32,7 +35,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 final class ConsoleKernel
 {
     public const COMMAND_TAG = 'console.command';
-    public const MODULES_DIR = 'modules';
 
     /** @var string[] */
     private array $warnings = [];
@@ -57,6 +59,8 @@ final class ConsoleKernel
                 }
             },
         );
+
+        (new PhpFileLoader($container, new FileLocator(dirname(__DIR__, 2) . '/config')))->load('console.php');
 
         if (realpath($this->projectDir) !== realpath(dirname(__DIR__, 2))) {
             ContainerLoader::loadServices($container, $this->projectDir);
@@ -91,7 +95,7 @@ final class ConsoleKernel
 
     private function loadModulesServices(ContainerBuilder $container): void
     {
-        $configs = glob($this->projectDir . '/' . self::MODULES_DIR . '/*/config/services.php') ?: [];
+        $configs = glob($this->projectDir . '/' . ModuleFinder::MODULES_DIR . '/*/config/services.php') ?: [];
         sort($configs);
 
         foreach ($configs as $config) {

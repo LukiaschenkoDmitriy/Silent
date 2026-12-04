@@ -6,7 +6,9 @@
             "Tests\\": "tests/"
         }
     },
-    "bin": ["bin/silent"],
+    "bin": [
+        "bin/silent"
+    ],
     "authors": [
         {
             "name": "Dmytrii Lukiashchenko",
@@ -15,10 +17,10 @@
     ],
     "extra": {
         "merge-plugin": {
-            "merge-plugin": {
-                "include": ["modules/*/composer.json"],
-                "merge-dev": true
-            }
+            "include": [
+                "modules/*/composer.json"
+            ],
+            "merge-dev": true
         }
     },
     "require": {
@@ -30,9 +32,15 @@
         "symfony/dependency-injection": "^8.1",
         "symfony/event-dispatcher": "^8.1",
         "textalk/websocket": "^1.6",
-        "symfony/validator": "^8.1"
+        "symfony/validator": "^8.1",
+        "wikimedia/composer-merge-plugin": "^2.1"
     },
     "require-dev": {
         "phpunit/phpunit": "^13"
+    },
+    "config": {
+        "allow-plugins": {
+            "wikimedia/composer-merge-plugin": true
+        }
     }
 }

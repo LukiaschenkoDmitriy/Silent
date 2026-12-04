@@ -21,6 +21,10 @@ class Module implements ModuleInterface {
     {
         return $this->params;
     }
+    public static function getDescription(): string
+    {
+        return "";
+    }
     public function listeners(EventDispatcherInterface $dispatcher): void {}
     public function run(WebDriverInterface $webdriver, ContainerInterface $container): void {  }
     public static function capabilities(Capabilities $capabilities, ChromeOptions $options): void { }

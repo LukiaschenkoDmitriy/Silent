@@ -12,7 +12,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
-    name: 'silent:module:create',
+    name: 'module:create',
     description: 'Create a new Silent module skeleton',
 )]
 final class ModuleCreateCommand extends Command
@@ -29,6 +29,7 @@ final class ModuleCreateCommand extends Command
     {
         $this
             ->addArgument('name', InputArgument::OPTIONAL, 'Module class name in PascalCase, e.g. AuthModule')
+            ->addOption('description', 'd', InputOption::VALUE_REQUIRED, 'What the module does, returned by getDescription()')
             ->addOption('namespace', null, InputOption::VALUE_REQUIRED, 'Module namespace (default: Modules\\<Name>)')
             ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Module directory, relative to the current directory (default: modules/<Name>)')
             ->addOption('services', null, InputOption::VALUE_NEGATABLE, 'Create config/services.php')
@@ -45,6 +46,7 @@ final class ModuleCreateCommand extends Command
 
         try {
             $name = $this->resolveName($io, $input->getArgument('name'));
+            $description = $this->resolveDescription($io, $input->getOption('description'), $input->isInteractive());
             $namespace = $this->resolveNamespace($io, $input->getOption('namespace'), $name);
             $dir = $this->resolveDir($io, $input->getOption('dir'), $name);
             $services = $input->getOption('services') ?? $io->confirm('Create config/services.php?', true);
@@ -57,7 +59,7 @@ final class ModuleCreateCommand extends Command
             return Command::INVALID;
         }
 
-        $files = $this->generator->files($name, $namespace, $services, $load, $hooks, $composer);
+        $files = $this->generator->files($name, $namespace, $services, $load, $hooks, $composer, $description);
         $absoluteDir = $this->absolute($dir);
 
         $existing = array_values(array_filter(
@@ -74,6 +76,7 @@ final class ModuleCreateCommand extends Command
         $io->section('Summary');
         $io->definitionList(
             ['Class' => $namespace . '\\' . $name],
+            ['Description' => $description !== '' ? $description : '-'],
             ['Directory' => $dir],
             ['Files' => implode(', ', array_keys($files))],
         );
@@ -95,11 +98,20 @@ final class ModuleCreateCommand extends Command
         $io->listing(array_map(fn (string $path): string => $this->relative($path), $written));
         $io->success(sprintf('Module %s created', $name));
 
-        $io->note([
-            sprintf('Make sure "%s\\" is autoloaded, e.g. in the root composer.json:', $namespace),
-            sprintf('"autoload": {"psr-4": {"%s\\\\": "%s/src/"}}  then run composer dump-autoload', str_replace('\\', '\\\\', $namespace), rtrim($dir, '/')),
-            sprintf('Register it in your setup: modules() { return [\\%s\\%s::class]; }', $namespace, $name),
-        ]);
+        $register = sprintf('Register it in your setup: modules() { return [\\%s\\%s::class]; }', $namespace, $name);
+
+        if ($composer && str_starts_with($dir, 'modules/')) {
+            $io->note([
+                'Run composer dump-autoload: modules/*/composer.json is merged by wikimedia/composer-merge-plugin.',
+                $register,
+            ]);
+        } else {
+            $io->note([
+                sprintf('Make sure "%s\\" is autoloaded, e.g. in the root composer.json:', $namespace),
+                sprintf('"autoload": {"psr-4": {"%s\\\\": "%s/src/"}}  then run composer dump-autoload', str_replace('\\', '\\\\', $namespace), rtrim($dir, '/')),
+                $register,
+            ]);
+        }
 
         return Command::SUCCESS;
     }
@@ -111,6 +123,15 @@ final class ModuleCreateCommand extends Command
         }
 
         return $io->ask('Module name (PascalCase)', null, $this->validateName(...));
+    }
+
+    private function resolveDescription(SymfonyStyle $io, ?string $description, bool $interactive): string
+    {
+        if ($description !== null || !$interactive) {
+            return trim((string) $description);
+        }
+
+        return trim((string) $io->ask('Description (what the module does)', ''));
     }
 
     private function resolveNamespace(SymfonyStyle $io, ?string $namespace, string $name): string

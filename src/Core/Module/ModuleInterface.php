@@ -11,6 +11,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 interface ModuleInterface {
+    /**
+     * Short human readable description of what the module does, shown by module:list.
+     * Static so a module can be described without building it (and its dependencies).
+     */
+    public static function getDescription(): string;
     public static function capabilities(Capabilities $capabilities, ChromeOptions $options): void;
     /**
      * Summary of load

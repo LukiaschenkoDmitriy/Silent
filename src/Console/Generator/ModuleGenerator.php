@@ -32,9 +32,10 @@ final class ModuleGenerator
         bool $load,
         array $hooks,
         bool $composer,
+        string $description = '',
     ): array {
         $files = [
-            "src/{$name}.php" => $this->moduleClass($name, $namespace, $load, $hooks),
+            "src/{$name}.php" => $this->moduleClass($name, $namespace, $load, $hooks, $description),
         ];
 
         if ($services) {
@@ -79,10 +80,16 @@ final class ModuleGenerator
     }
 
     /** @param string[] $hooks */
-    private function moduleClass(string $name, string $namespace, bool $load, array $hooks): string
+    private function moduleClass(string $name, string $namespace, bool $load, array $hooks, string $description): string
     {
         $uses = ['Silent\Core\Module\Module'];
-        $methods = [];
+        $descriptionLiteral = var_export($description, true);
+        $methods = [<<<PHP
+            public static function getDescription(): string
+            {
+                return {$descriptionLiteral};
+            }
+        PHP];
 
         if ($load) {
             array_push(

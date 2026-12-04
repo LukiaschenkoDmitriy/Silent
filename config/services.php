@@ -19,8 +19,4 @@ return static function (ContainerConfigurator $container): void {
         ->private();
 
     $services->set(EventDispatcherInterface::class, SEventDispatcher::class)->call("registerSubscribers", [tagged_iterator("webdriver.subscriber")])->public();
-
-    // Console commands and their helpers; commands are tagged "console.command" via autoconfigure (see ConsoleKernel)
-    $services->load("Silent\\Console\\", "../src/Console/")
-        ->exclude("../src/Console/ConsoleKernel.php");
 };
