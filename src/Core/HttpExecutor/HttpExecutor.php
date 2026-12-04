@@ -39,12 +39,14 @@ class HttpExecutor implements HttpExecutorInterface {
     public function __construct(string $url, array $headers = [])
     {
         $this->serializer = new Serializer($this->normalizers(), $this->encoders());
-        $this->client = HttpClient::createForBaseUri($url, ["headers" => $headers ?? static::DEFAULT_HTTP_HEADERES]);
+        $this->client = HttpClient::createForBaseUri($url, ["headers" => array_merge(static::DEFAULT_HTTP_HEADERES, $headers)]);
         $this->validator = $this->getValidator();
     }
 
     public function setEventDispatcher(EventDispatcherInterface $dispatcher): void {
         $this->dispatcher = $dispatcher;
+        // Rebuild the serializer so GetNormalizersEvent/GetEncodersEvent listeners can take effect
+        $this->serializer = new Serializer($this->normalizers(), $this->encoders());
     }
 
     public function getValidator(): ValidatorInterface

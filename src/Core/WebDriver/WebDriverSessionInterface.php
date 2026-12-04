@@ -12,7 +12,7 @@ interface WebDriverSessionInterface {
     public static function createFromSession(Session $session, ?string $url): WebDriver;
     public static function createFromSessionId(string $sessionId, ?string $url): WebDriver;
     public static function createSessionWithMinimalCapabilities(?string $url = null): WebDriver;
-    public static function cloaseSessionById(string $sessionId, ?string $url): void;
+    public static function closeSessionById(string $sessionId, ?string $url = null): void;
     public static function getFirstSession(?string $url = null): ?WebDriver;
     public static function getSessions(?string $url = null): array;
     public static function closeAllSessions(?string $url = null): void;

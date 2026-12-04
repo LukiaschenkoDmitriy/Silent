@@ -66,7 +66,11 @@ abstract class CoreSetup implements SetupInterface {
             }
 
             if ($flags & SetupOptions::ONLY_GET_EXISTED) {
-                return $this->setWebDriver(WebDriver::getFirstSession());
+                $session = WebDriver::getFirstSession();
+                if (!$session) {
+                    throw new \RuntimeException("No existing session found (SetupOptions::ONLY_GET_EXISTED)");
+                }
+                return $this->setWebDriver($session);
             }
 
             if ($flags & SetupOptions::CLOSE_ALL_AND_CREATE_NEW) {
@@ -115,10 +119,7 @@ abstract class CoreSetup implements SetupInterface {
         
         /** @var ModuleInterface $module */
         foreach ($this->moduleRegistry as $module) {
-            if (!$module->run($webdriver, $this->container)) {
-                $webdriver->closeSession();
-                return;
-            }
+            $module->run($webdriver, $this->container);
         }
 
         $this->run($webdriver, $this->container);

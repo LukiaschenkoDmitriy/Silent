@@ -188,9 +188,15 @@ class WebDriver implements WebDriverInterface {
         throw new \RuntimeException("Session with id $sessionId not found");
     }
 
+    public static function closeSessionById(string $sessionId, ?string $url = null): void
+    {
+        (new HttpExecutor($url ?? static::$url))->execute(new DeleteSessionCommand($sessionId));
+    }
+
+    /** @deprecated use closeSessionById() */
     public static function cloaseSessionById(string $sessionId, ?string $url = null): void
     {
-        (new HttpExecutor(static::$url ?? $url))->execute(new DeleteSessionCommand($sessionId));
+        static::closeSessionById($sessionId, $url);
     }
 
     public static function getFirstSession(?string $url = null): ?self
