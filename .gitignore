@@ -1,7 +1,7 @@
 /vendor
 /chrome-profile
 /index.php
-/plugins
+/modules
 /.env
 /local
 /coverage

@@ -1,6 +1,8 @@
 #!/usr/bin/env php
-
 <?php declare(strict_types=1);
+
+use Silent\Console\Command\ModuleCreateCommand;
+use Symfony\Component\Console\Application;
 
 $autoloadPaths = [
     __DIR__ . '/../../../autoload.php',
@@ -14,3 +16,9 @@ foreach ($autoloadPaths as $file) {
     }
 }
 
+$application = new Application('Silent');
+$application->addCommands([
+    new ModuleCreateCommand(),
+]);
+
+$application->run();

@@ -16,7 +16,7 @@
     "extra": {
         "merge-plugin": {
             "merge-plugin": {
-                "include": ["plugins/*/composer.json"],
+                "include": ["modules/*/composer.json"],
                 "merge-dev": true
             }
         }
