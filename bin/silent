@@ -1,8 +1,9 @@
 #!/usr/bin/env php
 <?php declare(strict_types=1);
 
-use Silent\Console\Command\ModuleCreateCommand;
-use Symfony\Component\Console\Application;
+use Silent\Console\ConsoleKernel;
+use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Output\ConsoleOutput;
 
 $autoloadPaths = [
     __DIR__ . '/../../../autoload.php',
@@ -16,9 +17,12 @@ foreach ($autoloadPaths as $file) {
     }
 }
 
-$application = new Application('Silent');
-$application->addCommands([
-    new ModuleCreateCommand(),
-]);
+$kernel = new ConsoleKernel(getcwd());
+$application = $kernel->createApplication();
 
-$application->run();
+$output = new ConsoleOutput();
+foreach ($kernel->warnings() as $warning) {
+    $output->getErrorOutput()->writeln(sprintf('<comment>[warning] %s</comment>', OutputFormatter::escape($warning)));
+}
+
+$application->run(null, $output);

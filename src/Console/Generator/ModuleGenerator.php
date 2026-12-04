@@ -38,7 +38,7 @@ final class ModuleGenerator
         ];
 
         if ($services) {
-            $files['config/services.php'] = $this->servicesConfig($name, $namespace);
+            $files['config/services.php'] = $this->servicesConfig($namespace);
         }
 
         if ($load) {
@@ -158,10 +158,8 @@ final class ModuleGenerator
         PHP;
     }
 
-    private function servicesConfig(string $name, string $namespace): string
+    private function servicesConfig(string $namespace): string
     {
-        $ns = str_replace('\\', '\\\\', $namespace . '\\');
-
         return <<<PHP
         <?php declare(strict_types=1);
 
@@ -175,8 +173,11 @@ final class ModuleGenerator
                 ->autoconfigure()
                 ->private();
 
-            \$services->load("{$ns}", "../src/")
-                ->exclude("../src/{$name}.php");
+            // Register every service explicitly:
+            // \$services->set(\\{$namespace}\\MyService::class);
+
+            // Console commands of this module, tagged "console.command" automatically by autoconfigure():
+            // \$services->set(\\{$namespace}\\Command\\MyCommand::class);
         };
 
         PHP;

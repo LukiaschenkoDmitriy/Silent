@@ -1,0 +1,113 @@
+<?php declare(strict_types=1);
+
+namespace Silent\Console;
+
+use Silent\Core\DI\Container;
+use Silent\Core\DI\ContainerLoader;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
+use Symfony\Component\Console\DependencyInjection\AddConsoleCommandPass;
+use Symfony\Component\DependencyInjection\ChildDefinition;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+/**
+ * Builds the console Application with commands taken from the DI container.
+ *
+ * A command is picked up when its service is tagged with COMMAND_TAG ("console.command").
+ * With autoconfigure() enabled the tag is added automatically for:
+ *   - any class extending Symfony\Component\Console\Command\Command
+ *   - any class marked with #[AsCommand] (invokable commands)
+ *
+ * Services are loaded from, in order:
+ *   - Silent's own config/services.php
+ *   - <projectDir>/config/services.php, where users register their own commands
+ *   - <projectDir>/modules/<Module>/config/services.php, for commands shipped with modules
+ * Commands are lazy: a command is instantiated only when it runs.
+ *
+ * A module whose services.php fails to load (e.g. its namespace is not autoloaded) is skipped
+ * and reported in warnings(), so one broken module does not take the whole CLI down.
+ */
+final class ConsoleKernel
+{
+    public const COMMAND_TAG = 'console.command';
+    public const MODULES_DIR = 'modules';
+
+    /** @var string[] */
+    private array $warnings = [];
+
+    public function __construct(private readonly string $projectDir) {}
+
+    public function buildContainer(): ContainerBuilder
+    {
+        $container = new Container();
+
+        $container->setParameter('silent.project_dir', $this->projectDir);
+
+        $container->registerForAutoconfiguration(Command::class)
+            ->addTag(self::COMMAND_TAG);
+
+        $container->registerAttributeForAutoconfiguration(
+            AsCommand::class,
+            static function (ChildDefinition $definition, AsCommand $attribute, \ReflectionClass $reflector): void {
+                // Command subclasses are already tagged above, avoid registering them twice
+                if (!$reflector->isSubclassOf(Command::class)) {
+                    $definition->addTag(self::COMMAND_TAG);
+                }
+            },
+        );
+
+        if (realpath($this->projectDir) !== realpath(dirname(__DIR__, 2))) {
+            ContainerLoader::loadServices($container, $this->projectDir);
+        }
+
+        $this->loadModulesServices($container);
+
+        $container->addCompilerPass(new AddConsoleCommandPass());
+        $container->compile(true);
+
+        return $container;
+    }
+
+    public function createApplication(?ContainerBuilder $container = null): Application
+    {
+        $container ??= $this->buildContainer();
+
+        /** @var CommandLoaderInterface $loader */
+        $loader = $container->get('console.command_loader');
+
+        $application = new Application('Silent');
+        $application->setCommandLoader($loader);
+
+        return $application;
+    }
+
+    /** @return string[] problems met while building the container */
+    public function warnings(): array
+    {
+        return $this->warnings;
+    }
+
+    private function loadModulesServices(ContainerBuilder $container): void
+    {
+        $configs = glob($this->projectDir . '/' . self::MODULES_DIR . '/*/config/services.php') ?: [];
+        sort($configs);
+
+        foreach ($configs as $config) {
+            $moduleDir = dirname($config, 2);
+
+            // Load into a scratch builder first, so a failing module leaves no half-registered services
+            $moduleContainer = new ContainerBuilder();
+
+            try {
+                ContainerLoader::loadServices($moduleContainer, $moduleDir);
+            } catch (\Throwable $e) {
+                $this->warnings[] = sprintf('Module "%s" skipped: %s', basename($moduleDir), $e->getMessage());
+                continue;
+            }
+
+            $container->merge($moduleContainer);
+        }
+    }
+}
