@@ -1,12 +1,13 @@
 services:
+  # Selenium hub only: the browsers run on the host (bin/silent node:install, node:start),
+  # with its GPU, fonts and display. Host networking puts 4444 (WebDriver) and 4442/4443 (event bus)
+  # on the host itself, so host nodes register on 127.0.0.1.
+  # The version must match the nodes (node:install takes it from the hub /status).
   selenium-hub:
-    image: selenium/hub:latest
+    image: selenium/hub:4.51.0-20261010
     container_name: selenium-hub
     restart: unless-stopped
-    # if need cast
-    # network_mode: host
-    ports:
-      - "4444:4444"
+    network_mode: host
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:4444/status > /dev/null || exit 1"]
       interval: 10s
@@ -14,34 +15,36 @@ services:
       retries: 10
       start_period: 10s
 
+  # Chrome inside docker (Xvfb + SwiftShader, no host GPU). Off by default, start it with:
+  #   docker compose --profile docker-node up -d
+  # Sessions reach it with browserVersion "155".
   chrome:
+    profiles: ["docker-node"]
     image: selenium/node-chrome:155.0-20261010
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    network_mode: host
     # if need camera
     # devices:
     #   - /dev/video0:/dev/video0
     # group_add:
     #   - "44"
-    # if need cast
-    # network_mode: host
     restart: unless-stopped
     shm_size: "2gb"
     depends_on:
       selenium-hub:
         condition: service_healthy
     environment:
-      SE_EVENT_BUS_HOST: selenium-hub
+      SE_EVENT_BUS_HOST: 127.0.0.1
       SE_EVENT_BUS_PUBLISH_PORT: 4442
       SE_EVENT_BUS_SUBSCRIBE_PORT: 4443
+      SE_NODE_HOST: 127.0.0.1
+      SE_NODE_PORT: 5555
       SE_NODE_MAX_SESSIONS: 2
       SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
       SE_NODE_SESSION_TIMEOUT: 86400
       SE_SCREEN_WIDTH: 1920
       SE_SCREEN_HEIGHT: 1080
       SE_VNC_NO_PASSWORD: 1
-    ports:
-      - "7900:7900"
+      # noVNC on http://localhost:7900
     volumes:
       - ./local:/home/seluser/local
 
