@@ -27,6 +27,16 @@ final class NodeProcesses
             return $pid;
         }
 
+        $port = $manifest->nodePorts()[$node];
+        if ($this->isPortInUse($manifest->nodeHost, $port)) {
+            throw new \RuntimeException(sprintf(
+                '%s: port %d on %s is used by another process (another node install?). Stop it or change the port with node:install --port.',
+                $node,
+                $port,
+                $manifest->nodeHost,
+            ));
+        }
+
         @mkdir($manifest->dir . '/logs', 0755, true);
         @mkdir($manifest->dir . '/run', 0755, true);
 
@@ -114,7 +124,14 @@ final class NodeProcesses
         $deadline = microtime(true) + $timeoutSec;
         do {
             $state = $this->hubState($manifest) ?? [];
-            $missing = array_values(array_filter($nodes, static fn (string $n): bool => ($state[$n]['availability'] ?? '') !== 'UP'));
+            // a node only counts while its own process lives: another process may hold the same address
+            $missing = array_values(array_filter(
+                $nodes,
+                fn (string $n): bool => ($state[$n]['availability'] ?? '') !== 'UP' || $this->pid($manifest, $n) === null,
+            ));
+            if (array_filter($missing, fn (string $n): bool => $this->pid($manifest, $n) === null) === $missing && $missing !== []) {
+                return $missing; // every missing node has exited, no point in waiting
+            }
             if ($missing === []) {
                 return [];
             }
@@ -132,6 +149,17 @@ final class NodeProcesses
         }
 
         return implode("\n", array_slice(file($file, FILE_IGNORE_NEW_LINES) ?: [], -$lines));
+    }
+
+    public function isPortInUse(string $host, int $port): bool
+    {
+        $socket = @fsockopen($host, $port, $errno, $error, 0.5);
+        if ($socket === false) {
+            return false;
+        }
+        fclose($socket);
+
+        return true;
     }
 
     private function isAlive(int $pid): bool

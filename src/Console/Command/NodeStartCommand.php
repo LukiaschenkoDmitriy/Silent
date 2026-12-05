@@ -49,7 +49,12 @@ final class NodeStartCommand extends AbstractNodeCommand
         $started = [];
         foreach ($nodes as $node) {
             $running = $this->processes->pid($manifest, $node);
-            $pid = $this->processes->start($manifest, $node);
+            try {
+                $pid = $this->processes->start($manifest, $node);
+            } catch (\RuntimeException $e) {
+                $io->error($e->getMessage());
+                return Command::FAILURE;
+            }
             if ($running !== null) {
                 $io->text(sprintf(' %s is already running (pid %d)', $node, $pid));
                 continue;

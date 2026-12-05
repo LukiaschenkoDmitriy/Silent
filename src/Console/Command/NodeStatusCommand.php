@@ -57,6 +57,7 @@ final class NodeStatusCommand extends AbstractNodeCommand
                 match (true) {
                     $hub === null => '<error>hub unreachable</error>',
                     $state === null => '-',
+                    $pid === null => '<comment>address used by another node</comment>',
                     default => $state['availability'] === 'UP' ? '<info>UP</info>' : "<comment>{$state['availability']}</comment>",
                 },
                 $state !== null ? sprintf('%d/%d', $state['used'], $state['slots']) : sprintf('-/%d', $manifest->sessions),
