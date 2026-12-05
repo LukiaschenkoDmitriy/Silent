@@ -12,6 +12,7 @@ use Silent\Core\DI\ContainerLoader;
 use Silent\Core\Env\Env;
 use Silent\Core\Module\ModuleStore;
 use Silent\Core\Project;
+use Symfony\Component\Console\Tester\CommandTester;
 use Tests\Fixtures\Module\ModuleFixture\ModuleFixture;
 use Tests\Fixtures\Module\SpyModule\SpyModule;
 use Tests\Fixtures\Setup\SetupFixture\SetupFixture;
@@ -129,11 +130,14 @@ final class DatabaseTest extends TestCase
             $this->store->turn(SetupFixture::class, ModuleFixture::class, false);
             $this->store->turn(SetupFixture::class, SpyModule::class, true, ['spy' => true]);
             $this->store->turn(SetupFixture::class, 'Gone\Module', true);
+            $this->store->saveInstalled('Gone\Module', InstalledModule::SOURCE_LOCAL);
+            $code = SetupFixture::modules(new \Silent\Core\DI\Container());
 
-            $modules = ContainerLoader::withDatabase(SetupFixture::class, dirname(__DIR__, 2), SetupFixture::modules(new \Silent\Core\DI\Container()));
+            // ModuleFixture off; SpyModule on but not installed and Gone installed but not loading: skipped
+            self::assertSame([], ContainerLoader::withDatabase(SetupFixture::class, dirname(__DIR__, 2), $code));
 
-            // ModuleFixture off, SpyModule on with its params, a class that does not load skipped
-            self::assertSame([SpyModule::class => ['spy' => true]], $modules);
+            $this->store->saveInstalled(SpyModule::class, InstalledModule::SOURCE_LOCAL);
+            self::assertSame([SpyModule::class => ['spy' => true]], ContainerLoader::withDatabase(SetupFixture::class, dirname(__DIR__, 2), $code));
         } finally {
             putenv('SILENT_PROJECT');
         }
@@ -150,12 +154,23 @@ final class DatabaseTest extends TestCase
             $kernel = new ConsoleKernel($dir);
             $application = $kernel->createApplication();
 
-            // Code: in Setup::modules(), Installed: module:install, Enabled: module:on, Idle: none of them
-            foreach (['fixture:code', 'fixture:installed', 'fixture:enabled'] as $name) {
-                self::assertTrue($application->has($name), $name);
-            }
+            // Code: in Setup::modules(), Installed: module:install, Enabled: module:on without install, Idle: nothing
+            self::assertTrue($application->has('fixture:code'));
+            self::assertTrue($application->has('fixture:installed'));
+            self::assertFalse($application->has('fixture:enabled'));
             self::assertFalse($application->has('fixture:idle'));
             self::assertSame([], $kernel->warnings());
+
+            // module:on takes only an installed module, also one of the code
+            $on = static function (string $module) use ($application): int {
+                $tester = new CommandTester($application->find('module:on'));
+
+                return $tester->execute(['module' => $module, '--setup' => 'FixtureModules\AppSetup'], ['interactive' => false]);
+            };
+            self::assertSame(1, $on('Idle'));
+            self::assertNull($this->store->setupModule('FixtureModules\AppSetup', 'FixtureModulesIdle\IdleModule'));
+            self::assertSame(0, $on('Installed'));
+            self::assertSame(1, $on('Code'));
         } finally {
             putenv('SILENT_PROJECT');
             Project::setDir(dirname(__DIR__, 2));

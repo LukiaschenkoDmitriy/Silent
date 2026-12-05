@@ -72,6 +72,7 @@ class ContainerLoader implements ContainerLoaderInterface {
 
     /**
      * Setup::modules() with the modules turned on/off for the Setup in the database (module:on, module:off).
+ * A module turned on counts only when it is installed (module:install).
      * Without a database (no SILENT_DATABASE_URL) the code alone decides; when the database fails, the
      * Setup still runs with the modules of its code, and the reason goes to stderr.
      *
@@ -84,20 +85,32 @@ class ContainerLoader implements ContainerLoaderInterface {
             return $modules;
         }
 
+        $inCode = array_map('strval', array_map(static fn ($k, $v) => is_int($k) ? $v : $k, array_keys($modules), $modules));
+
         try {
             Project::setDir($projectDir);
-            $merged = ModuleStore::merge($modules, ModuleStore::forProject()->setupModules($setupClass));
+            $store = ModuleStore::forProject();
+            $installed = array_map(static fn ($m): string => $m->class, $store->installed());
+            $rows = [];
+            foreach ($store->setupModules($setupClass) as $row) {
+                // on only counts for an installed module; one of the code still runs, with the params of the code
+                if ($row->enabled && !in_array($row->module, $installed, true)) {
+                    fwrite(STDERR, sprintf("[Silent] Module %s is on for %s but not installed: %s (bin/silent module:install)%s", $row->module, $setupClass, in_array($row->module, $inCode, true) ? 'its database settings ignored' : 'skipped', PHP_EOL));
+                    continue;
+                }
+                $rows[] = $row;
+            }
+            $merged = ModuleStore::merge($modules, $rows);
         } catch (\Throwable $e) {
             fwrite(STDERR, sprintf("[Silent] Modules of the database not applied (%s): %s%s", $setupClass, $e->getMessage(), PHP_EOL));
 
             return $modules;
         }
 
-        // a module the database turned on whose package is gone: skipped, not fatal
-        $inCode = array_map('strval', array_map(static fn ($k, $v) => is_int($k) ? $v : $k, array_keys($modules), $modules));
+        // an installed module whose package is gone: skipped, not fatal
         foreach (array_keys($merged) as $class) {
             if (!in_array($class, $inCode, true) && !class_exists($class)) {
-                fwrite(STDERR, sprintf("[Silent] Module %s is on in the database but not installed: skipped (bin/silent module:install)%s", $class, PHP_EOL));
+                fwrite(STDERR, sprintf("[Silent] Module %s is installed but does not load: skipped (bin/silent module:install again, or module:remove)%s", $class, PHP_EOL));
                 unset($merged[$class]);
             }
         }

@@ -25,6 +25,7 @@ final class ModuleOnCommand extends AbstractModuleCommand
                   <info>bin/silent module:on HideWindow -p display=:3 -p required=true</info>
                   <info>bin/silent module:on ActionReplay --params '{"recording":"login"}' --setup 'App\LoginSetup'</info>
 
+                Only an installed module (module:install) can be turned on, also one Setup::modules() lists.
                 Params given here replace those of Setup::modules() for the module; without any, those
                 stored before (or of the code) stay.
                 HELP);
@@ -38,12 +39,15 @@ final class ModuleOnCommand extends AbstractModuleCommand
         $setup = $this->setup($input, $io);
         $position = $input->getOption('position');
 
+        if ($store->findInstalled($class) === null) {
+            $io->error(sprintf('%s is not installed: bin/silent module:install %s --on (or module:install, then module:on)', self::short($class), self::short($class)));
+
+            return Command::FAILURE;
+        }
+
         $row = $store->turn($setup, $class, true, $this->params($input), $position !== null ? (int) $position : null);
         if (!class_exists($class)) {
             $io->warning(sprintf('%s does not load (composer dump-autoload?): the Setup skips it until it does', $class));
-        }
-        if ($store->findInstalled($class) === null) {
-            $io->note(sprintf('%s is not registered as installed: bin/silent module:install %s', self::short($class), self::short($class)));
         }
         $io->success(sprintf('%s on for %s%s', self::short($class), self::short($setup), $row->params !== null ? ' with ' . json_encode($row->params, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : ''));
 

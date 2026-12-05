@@ -36,6 +36,7 @@ final class ModuleListCommand extends Command
             ->addOption('path', 'p', InputOption::VALUE_NONE, 'Show the module directory')
             ->setHelp(<<<'HELP'
                 Per Setup: <info>on</info> / <comment>off</comment> set in the database (module:on, module:off),
+                <comment>on (not installed)</comment> turned on but not installed: ignored until module:install,
                 <info>code</info> listed by Setup::modules(), <comment>-</comment> not used.
                 HELP);
     }
@@ -106,7 +107,7 @@ final class ModuleListCommand extends Command
                     : '<comment>no</comment>';
             }
             foreach ($setups as $setup => $code) {
-                $row[] = $this->state($m->class, $code, $store?->setupModule($setup, $m->class)?->enabled);
+                $row[] = $this->state($m->class, $code, $store?->setupModule($setup, $m->class)?->enabled, isset($installed[$m->class]));
             }
             $row[] = $m->error !== null
                 ? sprintf('<error>%s</error>', $m->error)
@@ -131,12 +132,15 @@ final class ModuleListCommand extends Command
     }
 
     /** @param list<string> $code */
-    private function state(string $class, array $code, ?bool $stored): string
+    private function state(string $class, array $code, ?bool $stored, bool $installed): string
     {
+        $inCode = in_array($class, $code, true);
+
         return match (true) {
+            $stored === true && !$installed => '<comment>on (not installed)</comment>',
             $stored === true => '<info>on</info>',
             $stored === false => '<comment>off</comment>',
-            in_array($class, $code, true) => 'code',
+            $inCode => 'code',
             default => '-',
         };
     }

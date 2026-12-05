@@ -35,8 +35,8 @@ use Symfony\Component\Config\FileLocator;
  * Commands are lazy: a command is instantiated only when it runs.
  *
  * With a database (SILENT_DATABASE_URL) a module's services load only when the module is in use in
- * the project: installed (module:install), turned on for a Setup (module:on), or listed by the code
- * of a Setup (Setup::modules()). Without one, or when it fails, every module found loads.
+ * the project: installed (module:install) or listed by the code of a Setup (Setup::modules()). A module
+ * turned on (module:on) but not installed does not count. Without one, or when it fails, every module found loads.
  *
  * A module whose services.php fails to load (e.g. its namespace is not autoloaded) is skipped
  * and reported in warnings(), so one broken module does not take the whole CLI down.
@@ -161,8 +161,7 @@ final class ConsoleKernel
     }
 
     /**
-     * Module classes in use in the project: installed or on in the database, or in the code of a
-     * Setup. Null when the database does not decide (not configured, unreachable, not migrated).
+     * Module classes in use in the project: installed, or in the code of a Setup. Null when the database does not decide (not configured, unreachable, not migrated).
      *
      * @return list<string>|null
      */
@@ -178,12 +177,8 @@ final class ConsoleKernel
 
         try {
             $store = ModuleStore::forProject();
+            // module:on needs an installed module: installed ones cover every module turned on
             $classes = array_map(static fn ($m): string => $m->class, $store->installed());
-            foreach ($store->setupModules() as $row) {
-                if ($row->enabled) {
-                    $classes[] = $row->module;
-                }
-            }
         } catch (\Throwable $e) {
             $this->warnings[] = 'Module tables unreadable (bin/silent db:migrate?), commands of all modules loaded: ' . $e->getMessage();
             return null;
