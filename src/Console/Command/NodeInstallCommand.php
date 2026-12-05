@@ -8,6 +8,8 @@ use Silent\Console\Node\GridNetwork;
 use Silent\Console\Node\NodeInstaller;
 use Silent\Console\Node\NodeManifest;
 use Silent\Console\Node\SeleniumReleases;
+use Silent\Console\Support\EnvFile;
+use Silent\Core\Env\Env;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -150,7 +152,7 @@ final class NodeInstallCommand extends Command
             'Status:  <info>bin/silent node:status</info>',
             'Logs:    ' . $this->relative("$dir/logs/"),
             '',
-            sprintf('Route sessions to these nodes with <comment>browserVersion = \'%d\'</comment> in Setup::capabilities().', $milestone),
+            $this->routing($milestone),
         ]);
         if (!$this->selenium->isHubReachable($hub)) {
             $io->warning("The hub $hub is not reachable now: start it before the nodes.");
@@ -313,5 +315,16 @@ final class NodeInstallCommand extends Command
         $cwd = getcwd() . '/';
 
         return str_starts_with($path, $cwd) ? substr($path, strlen($cwd)) : $path;
+    }
+
+    /** Points SILENT_BROWSER_VERSION of the project .env at these nodes */
+    private function routing(int $milestone): string
+    {
+        $env = getcwd() . '/.env';
+        if (EnvFile::set($env, Env::BROWSER_VERSION, (string) $milestone)) {
+            return sprintf('Sessions go to these nodes: <comment>%s=%d</comment> set in .env', Env::BROWSER_VERSION, $milestone);
+        }
+
+        return sprintf('Route sessions to these nodes with <comment>%s=%d</comment> in .env (or browserVersion in Setup::capabilities())', Env::BROWSER_VERSION, $milestone);
     }
 }

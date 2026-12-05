@@ -2,6 +2,8 @@
 
 namespace Silent\Console\Module;
 
+use Silent\Console\Support\PhpClass;
+
 use Silent\Core\Module\ModuleInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -52,7 +54,7 @@ final class ModuleFinder
                 continue;
             }
 
-            $class = $this->classInFile($file);
+            $class = PhpClass::nameInFile($file);
             if ($class === null) {
                 continue;
             }
@@ -107,66 +109,10 @@ final class ModuleFinder
         return $dirs;
     }
 
-    private function classInFile(string $file): ?string
-    {
-        $tokens = \PhpToken::tokenize((string) file_get_contents($file));
-        $namespace = '';
-        $count = count($tokens);
-
-        for ($i = 0; $i < $count; $i++) {
-            if ($tokens[$i]->is(T_NAMESPACE)) {
-                $next = $this->nextMeaningful($tokens, $i);
-                if ($next !== null && $tokens[$next]->is([T_NAME_QUALIFIED, T_STRING])) {
-                    $namespace = $tokens[$next]->text;
-                }
-                continue;
-            }
-
-            if ($tokens[$i]->is(T_CLASS)) {
-                // skip "Foo::class" and anonymous "new class"
-                $prev = $this->prevMeaningful($tokens, $i);
-                if ($prev !== null && $tokens[$prev]->is([T_DOUBLE_COLON, T_NEW])) {
-                    continue;
-                }
-
-                $next = $this->nextMeaningful($tokens, $i);
-                if ($next !== null && $tokens[$next]->is(T_STRING)) {
-                    return ltrim($namespace . '\\' . $tokens[$next]->text, '\\');
-                }
-            }
-        }
-
-        return null;
-    }
-
     private function looksLikeModule(string $file): bool
     {
         $code = (string) file_get_contents($file);
 
         return str_contains($code, 'Silent\Core\Module\Module') || str_contains($code, 'ModuleInterface');
-    }
-
-    /** @param \PhpToken[] $tokens */
-    private function nextMeaningful(array $tokens, int $i): ?int
-    {
-        for ($j = $i + 1, $n = count($tokens); $j < $n; $j++) {
-            if (!$tokens[$j]->isIgnorable()) {
-                return $j;
-            }
-        }
-
-        return null;
-    }
-
-    /** @param \PhpToken[] $tokens */
-    private function prevMeaningful(array $tokens, int $i): ?int
-    {
-        for ($j = $i - 1; $j >= 0; $j--) {
-            if (!$tokens[$j]->isIgnorable()) {
-                return $j;
-            }
-        }
-
-        return null;
     }
 }

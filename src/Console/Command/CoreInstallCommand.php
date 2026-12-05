@@ -34,8 +34,9 @@ final class CoreInstallCommand extends Command
             ->addOption('services', null, InputOption::VALUE_NEGATABLE, 'Create config/services.php')
             ->addOption('setup', null, InputOption::VALUE_NEGATABLE, 'Create the example src/Setup.php')
             ->addOption('index', null, InputOption::VALUE_NEGATABLE, 'Create index.php that runs the setup')
+            ->addOption('env', null, InputOption::VALUE_NEGATABLE, 'Create .env with SILENT_HUB and SILENT_BROWSER_VERSION')
             ->addOption('composer', null, InputOption::VALUE_NEGATABLE, 'Add the psr-4 autoload and the modules merge to composer.json')
-            ->addOption('gitignore', null, InputOption::VALUE_NEGATABLE, 'Add /vendor and /var to .gitignore')
+            ->addOption('gitignore', null, InputOption::VALUE_NEGATABLE, 'Add /vendor, /var and /.env.local to .gitignore')
             ->addOption('force', 'f', InputOption::VALUE_NONE, 'Overwrite existing files')
             ->setHelp(<<<'HELP'
                 Run it in the root of a project that requires avangward/silent:
@@ -71,9 +72,10 @@ final class CoreInstallCommand extends Command
         $services = $this->flag($io, $input, 'services', 'Create config/services.php for your own services and commands?', true);
         $setup = $this->flag($io, $input, 'setup', 'Create an example setup in src/Setup.php?', true);
         $index = $setup && $this->flag($io, $input, 'index', 'Create index.php that runs it?', true);
+        $env = $this->flag($io, $input, 'env', 'Create .env (hub URL, browser version)?', true);
         $updateComposer = $composer !== null && $this->needsComposer($composer, $namespace)
             && $this->flag($io, $input, 'composer', sprintf('Add "%s\\\\": "src/" autoload and the modules merge to composer.json?', $namespace), true);
-        $gitignore = $this->flag($io, $input, 'gitignore', 'Add /vendor and /var to .gitignore?', true);
+        $gitignore = $this->flag($io, $input, 'gitignore', 'Add /vendor, /var and /.env.local to .gitignore?', true);
 
         $milestone = NodeManifest::exists("$dir/" . NodeManifest::DEFAULT_DIR)
             ? NodeManifest::load("$dir/" . NodeManifest::DEFAULT_DIR)->milestone
@@ -87,10 +89,13 @@ final class CoreInstallCommand extends Command
             $files['config/services.php'] = $this->generator->servicesConfig($namespace);
         }
         if ($setup) {
-            $files['src/Setup.php'] = $this->generator->setupClass($namespace, $milestone);
+            $files['src/Setup.php'] = $this->generator->setupClass($namespace);
         }
         if ($index) {
             $files['index.php'] = $this->generator->indexFile($namespace);
+        }
+        if ($env) {
+            $files['.env'] = $this->generator->envFile($milestone, $postgres);
         }
 
         $rows = [];
@@ -109,7 +114,7 @@ final class CoreInstallCommand extends Command
             $this->updateComposer($dir, $composer, $namespace);
             $rows[] = ['composer.json', '<info>autoload added</info>'];
         }
-        if ($gitignore && ($added = $this->updateGitignore($dir, ['/vendor', '/var'])) !== []) {
+        if ($gitignore && ($added = $this->updateGitignore($dir, ['/vendor', '/var', '/.env.local'])) !== []) {
             $rows[] = ['.gitignore', '<info>added ' . implode(', ', $added) . '</info>'];
         }
 
@@ -126,16 +131,17 @@ final class CoreInstallCommand extends Command
             $next[] = '<info>vendor/bin/silent node:install</info>   browser nodes on this machine';
         }
         $next[] = '<info>vendor/bin/silent node:start</info>';
+        $next[] = '<info>vendor/bin/silent core:doctor</info>     check that everything fits together';
         $next[] = '<info>vendor/bin/silent module:create</info>   your first module';
-        if ($index) {
-            $next[] = '<info>php index.php</info>             run the setup';
+        if ($setup) {
+            $next[] = '<info>vendor/bin/silent core:run</info>' . ($index ? '        (or php index.php)' : '') . '   run the setup';
         }
 
         $io->success('Project is set up.');
         $io->listing($next);
 
-        if ($setup && $milestone === null) {
-            $io->note('Setup::capabilities() leaves browserVersion empty: after node:install set it to the node milestone, so sessions go to the host nodes.');
+        if ($env && $milestone === null) {
+            $io->note('SILENT_BROWSER_VERSION in .env is empty: node:install fills it with the Chrome milestone of the host nodes.');
         }
 
         return Command::SUCCESS;

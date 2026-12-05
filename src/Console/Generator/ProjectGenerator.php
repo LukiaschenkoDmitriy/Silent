@@ -9,6 +9,7 @@ namespace Silent\Console\Generator;
  *   config/services.php     project services, loaded by ContainerLoader::loadSetup() and by bin/silent
  *   src/Setup.php           example setup: modules, capabilities, run()
  *   index.php               entry point that runs the setup
+ *   .env                    SILENT_HUB, SILENT_BROWSER_VERSION (and PostgreSQL credentials)
  *
  * ContainerLoader resolves the project dir as dirname(<Setup class file>, 2), so Setup must live
  * one level below the project root (src/) for config/services.php to be found.
@@ -133,12 +134,9 @@ final class ProjectGenerator
             PHP;
     }
 
-    public function setupClass(string $namespace, ?int $nodeMilestone): string
+    public function setupClass(string $namespace): string
     {
         $ns = rtrim($namespace, '\\');
-        $version = $nodeMilestone !== null
-            ? "\$match->browserVersion = '$nodeMilestone';"
-            : "// \$match->browserVersion = '156';";
 
         return <<<PHP
             <?php declare(strict_types=1);
@@ -147,17 +145,18 @@ final class ProjectGenerator
 
             use Silent\Core\Command\W3C\Navigation\NavigateToCommand;
             use Silent\Core\DTO\Capabilities\Capabilities;
-            use Silent\Core\DTO\Capabilities\CapabilityMatch;
-            use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
-            use Silent\Core\DTO\Capabilities\Enum\BrowserName;
             use Silent\Core\Setup\CoreSetup;
             use Silent\Core\Setup\SetupOptions;
             use Silent\Core\WebDriver\WebDriverInterface;
             use Symfony\Component\DependencyInjection\ContainerInterface;
 
             /**
-             * Entry point of the project: Setup::init() builds the container, creates (or reuses) a session,
-             * runs the modules, then run().
+             * Entry point of the project: Setup::init() (or bin/silent core:run) loads .env, builds the container,
+             * creates (or reuses) a session, runs the modules, then run().
+             *
+             * .env:
+             *   SILENT_HUB              hub URL, default http://localhost:4444
+             *   SILENT_BROWSER_VERSION  browserVersion of new sessions: the Chrome milestone of the host nodes
              *
              * SetupOptions:
              *   GET_EXISTED_SESSION_OR_CREATE  reuse the first session of the hub, else create one
@@ -167,12 +166,6 @@ final class ProjectGenerator
             #[SetupOptions(SetupOptions::GET_EXISTED_SESSION_OR_CREATE)]
             class Setup extends CoreSetup
             {
-                /** Hub URL, null for http://localhost:4444 */
-                public function hub(): ?string
-                {
-                    return getenv('SILENT_HUB') ?: null;
-                }
-
                 /**
                  * Modules run in this order. Pass parameters with a key: [Module::class => ['param' => 1]].
                  * Create one with: bin/silent module:create
@@ -184,11 +177,11 @@ final class ProjectGenerator
 
                 public function capabilities(): Capabilities
                 {
-                    \$match = new CapabilityMatch(BrowserName::CHROME, new ChromeOptions());
-                    // The node to run on: the milestone of the host nodes (bin/silent node:status)
-                    {$version}
+                    // Chrome, browserVersion from SILENT_BROWSER_VERSION
+                    \$capabilities = parent::capabilities();
+                    // \$capabilities->alwaysMatch->chromeOptions->setSwitch(ChromeSwitches::..., [...]);
 
-                    return new Capabilities(\$match);
+                    return \$capabilities;
                 }
 
                 public function run(WebDriverInterface \$webdriver, ContainerInterface \$container): void
@@ -198,6 +191,38 @@ final class ProjectGenerator
             }
 
             PHP;
+    }
+
+    public function envFile(?int $nodeMilestone, bool $postgres): string
+    {
+        $version = $nodeMilestone !== null ? (string) $nodeMilestone : '';
+        $env = <<<ENV
+            # Silent. Local overrides go to .env.local (not committed); real environment variables win over both.
+
+            # Selenium hub
+            SILENT_HUB=http://localhost:4444
+
+            # browserVersion of new sessions, it picks the node: the Chrome milestone of the host nodes
+            # (bin/silent node:status). Empty: any Chrome node.
+            SILENT_BROWSER_VERSION={$version}
+
+            # X display the host nodes open browsers on (default: the one of node:install)
+            # SILENT_NODE_DISPLAY=:1
+
+            ENV;
+
+        if ($postgres) {
+            $env .= <<<'ENV'
+
+                # PostgreSQL of docker-compose.yml
+                POSTGRES_USER=silent
+                POSTGRES_PASSWORD=silent
+                POSTGRES_DB=silent
+
+                ENV;
+        }
+
+        return $env;
     }
 
     public function indexFile(string $namespace): string

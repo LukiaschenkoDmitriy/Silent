@@ -4,6 +4,7 @@ namespace Silent\Core\Setup;
 
 use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
+use Silent\Core\Env\Env;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\DTO\Capabilities\CapabilityMatch;
 use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
@@ -29,9 +30,19 @@ abstract class CoreSetup implements SetupInterface {
         $this->dispatcher = $container->get(EventDispatcherInterface::class);
     }
 
+    /** Flags that replace the SetupOptions attribute (core:run --close-all, --new, ...) */
+    private static ?int $optionsOverride = null;
+
+    /** Hub URL: SILENT_HUB (.env), null for http://localhost:4444 */
     public function hub(): ?string
     {
-        return null;
+        return Env::get(Env::HUB);
+    }
+
+    /** Replaces the flags of the SetupOptions attribute for the next init(); null restores the attribute */
+    public static function overrideOptions(?int $flags): void
+    {
+        self::$optionsOverride = $flags;
     }
 
     public function setWebDriver(WebDriverInterface $webdriver): WebDriverInterface
@@ -48,14 +59,9 @@ abstract class CoreSetup implements SetupInterface {
 
         $class = new \ReflectionClass(static::class);
         $attributes = $class->getAttributes(SetupOptions::class);
+        $flags = self::$optionsOverride ?? (count($attributes) === 1 ? $attributes[0]->newInstance()->flags : null);
 
-        if (count($attributes) == 1) {
-            /**
-             * @var SetupOptions $attribute
-             */
-            $attribute = $attributes[0]->newInstance();
-            $flags = $attribute->flags;
-
+        if ($flags !== null) {
             if ($flags & SetupOptions::GET_EXISTED_SESSION_OR_CREATE) {
                 $session = WebDriver::getFirstSession();
                 if ($session)
@@ -107,7 +113,11 @@ abstract class CoreSetup implements SetupInterface {
 
     public function capabilities(): Capabilities
     {
-        return new Capabilities(new CapabilityMatch(BrowserName::CHROME, new ChromeOptions()));
+        $match = new CapabilityMatch(BrowserName::CHROME, new ChromeOptions());
+        // picks the node: host nodes register with their Chrome milestone (node:install)
+        $match->browserVersion = Env::get(Env::BROWSER_VERSION);
+
+        return new Capabilities($match);
     }
 
     public function listeners(EventDispatcherInterface $dispatcher): void {}
@@ -151,11 +161,18 @@ abstract class CoreSetup implements SetupInterface {
 
     public static function init(ContainerBuilder $builder = new Container()): SetupInterface
     {
+        Env::load(static::projectDir());
         ContainerLoader::loadSetup($builder, static::class);
         
         $setup = $builder->get(static::class);
         $setup->__invoke();
 
         return $setup;
+    }
+
+    /** Project root: the Setup class lives in <project>/src/ (the same rule as ContainerLoader::loadSetup) */
+    public static function projectDir(): string
+    {
+        return dirname((string) (new \ReflectionClass(static::class))->getFileName(), 2);
     }
 }

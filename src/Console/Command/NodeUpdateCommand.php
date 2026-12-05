@@ -8,6 +8,8 @@ use Silent\Console\Node\ChromedriverPatcher;
 use Silent\Console\Node\NodeInstaller;
 use Silent\Console\Node\NodeManifest;
 use Silent\Console\Node\NodeProcesses;
+use Silent\Console\Support\EnvFile;
+use Silent\Core\Env\Env;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -141,7 +143,14 @@ final class NodeUpdateCommand extends AbstractNodeCommand
 
         $io->success(sprintf('Updated: Chrome %d, chromedriver %s, Selenium %s.', $milestone, $version, $selenium));
         if ($milestone !== $previous->milestone) {
-            $io->note(sprintf("Sessions now reach these nodes with browserVersion = '%d' (it was '%d').", $milestone, $previous->milestone));
+            $updated = EnvFile::get(getcwd() . '/.env', Env::BROWSER_VERSION) === (string) $previous->milestone
+                && EnvFile::set(getcwd() . '/.env', Env::BROWSER_VERSION, (string) $milestone);
+            $io->note(sprintf(
+                "Sessions now reach these nodes with browserVersion '%d' (it was '%d')%s.",
+                $milestone,
+                $previous->milestone,
+                $updated ? ', ' . Env::BROWSER_VERSION . ' in .env is updated' : ': update ' . Env::BROWSER_VERSION,
+            ));
         }
 
         return Command::SUCCESS;

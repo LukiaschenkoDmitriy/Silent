@@ -17,6 +17,8 @@ foreach ($autoloadPaths as $file) {
     }
 }
 
+Silent\Core\Env\Env::load(getcwd());
+
 $kernel = new ConsoleKernel(getcwd());
 $application = $kernel->createApplication();
 
