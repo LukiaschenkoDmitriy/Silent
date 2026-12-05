@@ -4,12 +4,14 @@ namespace Tests\Integration;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Silent\Console\ConsoleKernel;
 use Silent\Core\Database\Database;
 use Silent\Core\Database\Entity\InstalledModule;
 use Silent\Core\Database\Entity\SetupModule;
 use Silent\Core\DI\ContainerLoader;
 use Silent\Core\Env\Env;
 use Silent\Core\Module\ModuleStore;
+use Silent\Core\Project;
 use Tests\Fixtures\Module\ModuleFixture\ModuleFixture;
 use Tests\Fixtures\Module\SpyModule\SpyModule;
 use Tests\Fixtures\Setup\SetupFixture\SetupFixture;
@@ -134,6 +136,29 @@ final class DatabaseTest extends TestCase
             self::assertSame([SpyModule::class => ['spy' => true]], $modules);
         } finally {
             putenv('SILENT_PROJECT');
+        }
+    }
+
+    public function testConsoleLoadsCommandsOfModulesInUseOnly(): void
+    {
+        $dir = dirname(__DIR__) . '/Fixtures/Projects/Modules';
+        putenv("SILENT_PROJECT={$this->project}");
+        try {
+            $this->store->saveInstalled('FixtureModulesInstalled\InstalledModule', InstalledModule::SOURCE_LOCAL, path: 'modules/Installed');
+            $this->store->turn('FixtureModules\AppSetup', 'FixtureModulesEnabled\EnabledModule', true);
+
+            $kernel = new ConsoleKernel($dir);
+            $application = $kernel->createApplication();
+
+            // Code: in Setup::modules(), Installed: module:install, Enabled: module:on, Idle: none of them
+            foreach (['fixture:code', 'fixture:installed', 'fixture:enabled'] as $name) {
+                self::assertTrue($application->has($name), $name);
+            }
+            self::assertFalse($application->has('fixture:idle'));
+            self::assertSame([], $kernel->warnings());
+        } finally {
+            putenv('SILENT_PROJECT');
+            Project::setDir(dirname(__DIR__, 2));
         }
     }
 }

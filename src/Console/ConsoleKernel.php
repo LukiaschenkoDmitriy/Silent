@@ -4,8 +4,11 @@ namespace Silent\Console;
 
 use Silent\Console\Module\ModuleFinder;
 use Silent\Console\Support\ProjectAutoload;
+use Silent\Console\Support\SetupFinder;
+use Silent\Core\Database\Database;
 use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
+use Silent\Core\Module\ModuleStore;
 use Silent\Core\Project;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -30,6 +33,10 @@ use Symfony\Component\Config\FileLocator;
  *   - <projectDir>/config/services.php, where users register their own commands
  *   - <projectDir>/modules/<Module>/config/services.php, for commands shipped with modules
  * Commands are lazy: a command is instantiated only when it runs.
+ *
+ * With a database (SILENT_DATABASE_URL) a module's services load only when the module is in use in
+ * the project: installed (module:install), turned on for a Setup (module:on), or listed by the code
+ * of a Setup (Setup::modules()). Without one, or when it fails, every module found loads.
  *
  * A module whose services.php fails to load (e.g. its namespace is not autoloaded) is skipped
  * and reported in warnings(), so one broken module does not take the whole CLI down.
@@ -113,8 +120,22 @@ final class ConsoleKernel
             }
         }
 
+        $inUse = $this->modulesInUse();
+        $classesByDir = [];
+        if ($inUse !== null) {
+            foreach ((new ModuleFinder($this->projectDir))->find() as $module) {
+                $classesByDir[(string) realpath($module->dir)][] = $module->class;
+            }
+        }
+
         foreach ($configs as $config) {
             $moduleDir = dirname($config, 2);
+
+            // a directory without a module class cannot be installed: its services always load
+            $classes = $classesByDir[(string) realpath($moduleDir)] ?? [];
+            if ($inUse !== null && $classes !== [] && array_intersect($classes, $inUse) === []) {
+                continue;
+            }
 
             // Load into a scratch builder first, so a failing module leaves no half-registered services
             $moduleContainer = new ContainerBuilder();
@@ -137,5 +158,41 @@ final class ConsoleKernel
 
             $container->merge($moduleContainer);
         }
+    }
+
+    /**
+     * Module classes in use in the project: installed or on in the database, or in the code of a
+     * Setup. Null when the database does not decide (not configured, unreachable, not migrated).
+     *
+     * @return list<string>|null
+     */
+    private function modulesInUse(): ?array
+    {
+        if (!Database::configured()) {
+            return null;
+        }
+        if (!Database::reachable($error)) {
+            $this->warnings[] = "Database unreachable, commands of all modules loaded: $error";
+            return null;
+        }
+
+        try {
+            $store = ModuleStore::forProject();
+            $classes = array_map(static fn ($m): string => $m->class, $store->installed());
+            foreach ($store->setupModules() as $row) {
+                if ($row->enabled) {
+                    $classes[] = $row->module;
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->warnings[] = 'Module tables unreadable (bin/silent db:migrate?), commands of all modules loaded: ' . $e->getMessage();
+            return null;
+        }
+
+        foreach (SetupFinder::codeModules($this->projectDir) as $modules) {
+            array_push($classes, ...$modules);
+        }
+
+        return array_values(array_unique($classes));
     }
 }

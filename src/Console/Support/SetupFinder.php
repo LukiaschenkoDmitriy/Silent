@@ -2,6 +2,7 @@
 
 namespace Silent\Console\Support;
 
+use Silent\Core\DI\Container;
 use Silent\Core\Setup\CoreSetup;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -31,6 +32,39 @@ final class SetupFinder
         sort($found);
 
         return $found;
+    }
+
+    /**
+     * Module classes each Setup of the project lists in its code (Setup::modules()), database not
+     * applied. A Setup that does not load or whose modules() fails gives an empty list.
+     *
+     * @return array<class-string<CoreSetup>, list<string>> Setup class => module classes
+     */
+    public static function codeModules(string $dir): array
+    {
+        $classes = self::find($dir);
+        if ($classes !== []) {
+            ProjectAutoload::register($dir);
+        }
+
+        $setups = [];
+        foreach ($classes as $class) {
+            if (!is_subclass_of($class, CoreSetup::class)) {
+                continue;
+            }
+            try {
+                $modules = $class::modules(new Container());
+            } catch (\Throwable) {
+                $modules = [];
+            }
+            $setups[$class] = array_values(array_map(
+                static fn ($key, $value): string => is_int($key) ? (string) $value : (string) $key,
+                array_keys($modules),
+                $modules,
+            ));
+        }
+
+        return $setups;
     }
 
     /**

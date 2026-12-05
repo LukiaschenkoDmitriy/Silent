@@ -4,13 +4,10 @@ namespace Silent\Console\Command;
 
 use Silent\Console\Module\ModuleFinder;
 use Silent\Console\Module\ModuleInfo;
-use Silent\Console\Support\ProjectAutoload;
 use Silent\Console\Support\SetupFinder;
 use Silent\Core\Database\Database;
 use Silent\Core\Database\Entity\InstalledModule;
-use Silent\Core\DI\Container;
 use Silent\Core\Module\ModuleStore;
-use Silent\Core\Setup\CoreSetup;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -84,7 +81,7 @@ final class ModuleListCommand extends Command
             return Command::SUCCESS;
         }
 
-        $setups = $this->setups();
+        $setups = SetupFinder::codeModules($this->projectDir);
         $withPath = (bool) $input->getOption('path');
         $cwd = getcwd() . '/';
 
@@ -142,29 +139,5 @@ final class ModuleListCommand extends Command
             in_array($class, $code, true) => 'code',
             default => '-',
         };
-    }
-
-    /** @return array<string, list<string>> Setup class => module classes of its code */
-    private function setups(): array
-    {
-        $classes = SetupFinder::find($this->projectDir);
-        if ($classes !== []) {
-            ProjectAutoload::register($this->projectDir);
-        }
-
-        $setups = [];
-        foreach ($classes as $class) {
-            if (!is_subclass_of($class, CoreSetup::class)) {
-                continue;
-            }
-            try {
-                $modules = $class::modules(new Container());
-            } catch (\Throwable) {
-                $modules = [];
-            }
-            $setups[$class] = array_map('strval', array_map(static fn ($k, $v) => is_int($k) ? $v : $k, array_keys($modules), $modules));
-        }
-
-        return $setups;
     }
 }
