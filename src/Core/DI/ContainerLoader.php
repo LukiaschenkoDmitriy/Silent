@@ -38,7 +38,9 @@ class ContainerLoader implements ContainerLoaderInterface {
         }
 
         $setupDir = dirname((new \ReflectionClass($setupClass))->getFileName(), 2);
+        // both names: webdriver.project_dir (Setup) and silent.project_dir (bin/silent)
         $builder->setParameter("webdriver.project_dir", $setupDir);
+        $builder->setParameter("silent.project_dir", $setupDir);
 
         static::loadServices($builder, $setupDir);
 

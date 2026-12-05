@@ -5,16 +5,13 @@ namespace Silent\Core\Setup;
 use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
 use Silent\Core\Env\Env;
+use Silent\Core\Project;
+use Silent\Core\Session\SessionFactory;
 use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Capabilities\CapabilityMatch;
-use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
-use Silent\Core\DTO\Capabilities\Enum\BrowserName;
 use Silent\Core\Module\ModuleInterface;
 use Silent\Core\Module\ModuleRegistry;
 use Silent\Core\Registry\RegistryInterface;
 use Silent\Core\Setup\Events\ModuleRegisterEvent;
-use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
-use Silent\Core\WebDriver\Events\BeforeCreateSessionEvent;
 use Silent\Core\WebDriver\WebDriver;
 use Silent\Core\WebDriver\WebDriverInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -67,7 +64,7 @@ abstract class CoreSetup implements SetupInterface {
                 if ($session)
                     return $this->setWebDriver($session);
                 else {
-                    return $this->setWebDriver($this->getWebDriverWithCapabilitites());
+                    return $this->setWebDriver($this->newSession());
                 }
             }
 
@@ -81,43 +78,29 @@ abstract class CoreSetup implements SetupInterface {
 
             if ($flags & SetupOptions::CLOSE_ALL_AND_CREATE_NEW) {
                 WebDriver::closeAllSessions();
-                return $this->setWebDriver($this->getWebDriverWithCapabilitites());
+                return $this->setWebDriver($this->newSession());
             }
         }
 
-        return $this->setWebDriver($this->getWebDriverWithCapabilitites());
+        return $this->setWebDriver($this->newSession());
     }
 
-    private function getWebDriverWithCapabilitites(): WebDriver {
-        $capabilities = $this->capabilities();
+    /**
+     * Creates a new session with the capabilities of this setup and of its modules, and lets the modules
+     * apply what needs a session (AfterCreateSessionEvent). It does not run the modules or run().
+     * Also used for a session a command creates "like the project would" (Setup::boot()->newSession()).
+     */
+    public function newSession(): WebDriverInterface
+    {
+        if ($this->hub()) WebDriver::setHub($this->hub());
 
-        /** @var ModuleInterface $module */
-        foreach ($this->moduleRegistry as $module) {
-            $module::capabilities($capabilities, $capabilities->alwaysMatch->chromeOptions);
-        }
-
-        if (isset($this->dispatcher)) {
-            $this->dispatcher->dispatch(new BeforeCreateSessionEvent($capabilities, $capabilities->alwaysMatch->chromeOptions));
-        }
-
-        $webdriver = WebDriver::createSession($capabilities);
-
-        $webdriver->init();
-
-        if (isset($this->dispatcher)) {
-            $this->dispatcher->dispatch(new AfterCreateSessionEvent($webdriver->getSession(), $webdriver));
-        }
-
-        return $webdriver;
+        return (new SessionFactory($this->dispatcher))->create($this->capabilities(), $this->moduleRegistry->all());
     }
 
+    /** Chrome, browserVersion from SILENT_BROWSER_VERSION (picks the node); override to add options */
     public function capabilities(): Capabilities
     {
-        $match = new CapabilityMatch(BrowserName::CHROME, new ChromeOptions());
-        // picks the node: host nodes register with their Chrome milestone (node:install)
-        $match->browserVersion = Env::get(Env::BROWSER_VERSION);
-
-        return new Capabilities($match);
+        return SessionFactory::chromeCapabilities();
     }
 
     public function listeners(EventDispatcherInterface $dispatcher): void {}
@@ -159,12 +142,20 @@ abstract class CoreSetup implements SetupInterface {
         return [];
     }
 
-    public static function init(ContainerBuilder $builder = new Container()): SetupInterface
+    /** Loads .env, builds the container and the setup with its modules: no session, nothing runs yet */
+    public static function boot(ContainerBuilder $builder = new Container()): static
     {
         Env::load(static::projectDir());
+        Project::setDir(static::projectDir());
         ContainerLoader::loadSetup($builder, static::class);
-        
-        $setup = $builder->get(static::class);
+
+        return $builder->get(static::class);
+    }
+
+    /** boot(), then the session (per SetupOptions), the modules and run() */
+    public static function init(ContainerBuilder $builder = new Container()): SetupInterface
+    {
+        $setup = static::boot($builder);
         $setup->__invoke();
 
         return $setup;

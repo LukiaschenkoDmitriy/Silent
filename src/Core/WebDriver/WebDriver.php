@@ -19,6 +19,8 @@ use Silent\Core\HttpExecutor\HttpExecutor;
 use Silent\Core\HttpExecutor\HttpExecutorInterface;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
 use Silent\Core\WebDriver\Events\BeforeCreateSessionEvent;
+use Silent\Core\Cdp\CdpSession;
+use Silent\Core\Command\W3C\Window\GetCurrentWindowCommand;
 use Silent\Core\WebSocket\WebSocket;
 use Silent\Core\WebSocket\WebSocketInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -28,7 +30,9 @@ class WebDriver implements WebDriverInterface {
     private Session $session;
     private HttpExecutorInterface $executor;
     private CDPExecutorInterface $cdpExecutor;
-    private WebSocketInterface $ws;
+    private ?WebSocketInterface $ws = null;
+    /** @var array<string, CdpSession> DevTools sessions by window handle */
+    private array $devtools = [];
     private EventDispatcherInterface $dispatcher;
     private Capabilities $capabilities;
     public function __construct(
@@ -51,7 +55,6 @@ class WebDriver implements WebDriverInterface {
 
         if (isset($this->session)) {
             $this->cdpExecutor = new CDPExecutor($httpExecutor, $session->sessionId);
-            $this->ws = new WebSocket($this->session->capabilities->seCdp, $httpExecutor->serializer());
         }
     }
 
@@ -93,10 +96,6 @@ class WebDriver implements WebDriverInterface {
                 $this->cdpExecutor = new CDPExecutor($this->executor, $this->session->sessionId);
             }
 
-            if (!isset($this->ws)) {
-                $this->ws = new WebSocket($this->session->capabilities->seCdp, $this->executor->serializer());
-            }
-
             if (isset($this->dispatcher)) {
                 $this->dispatcher->dispatch(new AfterCreateSessionEvent($this->session, $this));
             }
@@ -127,19 +126,48 @@ class WebDriver implements WebDriverInterface {
         return $this->cdpExecutor->execute($command);
     }
 
+    /**
+     * Runs a browser-level CDP command over the se:cdp WebSocket and returns its result.
+     * The connection stays open with this WebDriver: what the command set up lasts as long as it
+     * (keep the process alive with $webdriver->devtools()->listen() if nothing else runs).
+     */
     public function executeWS(CDPCommandInterface $command): mixed
+    {
+        return $this->webSocket()->execute($command);
+    }
+
+    /**
+     * DevTools session of the current window (tab): commands, events and bindings of that tab, over the
+     * WebSocket of the session. Unlike executeCDP() it receives events; what it sets up lasts while this
+     * WebDriver keeps the connection.
+     */
+    public function devtools(): CdpSession
+    {
+        $targetId = $this->currentWindow();
+        $session = $this->devtools[$targetId] ?? null;
+        if ($session === null || !$session->isAttached()) {
+            $session = $this->devtools[$targetId] = $this->webSocket()->connection()->attach($targetId);
+        }
+
+        return $session;
+    }
+
+    /** Handle of the current window, which is the DevTools target id of its tab */
+    public function currentWindow(): string
+    {
+        return (string) $this->executeW3C(new GetCurrentWindowCommand());
+    }
+
+    private function webSocket(): WebSocketInterface
     {
         if (!isset($this->session)) {
             throw new \Exception("Session not found, run Webdriver->init() to create session");
         }
-        
-        $this->ws->execute($command);
-
-        echo "Websocket connected, Ctrl+C to exit";
-
-        while (true) {
-            sleep(1);
+        if (($this->session->capabilities->seCdp ?? null) === null) {
+            throw new \RuntimeException('The session has no se:cdp endpoint: the grid does not expose CDP for it');
         }
+
+        return $this->ws ??= new WebSocket($this->session->capabilities->seCdp, $this->executor->serializer());
     }
 
     public function getSession(): Session
@@ -149,6 +177,8 @@ class WebDriver implements WebDriverInterface {
 
     public function closeSession(): void
     {
+        $this->ws?->close();
+        $this->devtools = [];
         $this->executor->execute(new DeleteSessionCommand($this->session->sessionId));
     }
 
@@ -169,23 +199,41 @@ class WebDriver implements WebDriverInterface {
         ));
     }
 
+    /** An open session of the grid by its id, or by a prefix that only one session has */
     public static function createFromSessionId(string $sessionId, ?string $url = null): self
     {
-        /**
-         * @var Status $status
-         */
-        $status = (new HttpExecutor($url ?? static::$url))->execute(new StatusCommand());
+        $session = static::findSession($sessionId, $url);
+        if ($session === null) {
+            throw new \RuntimeException("Session with id $sessionId not found");
+        }
 
-        foreach ($status->nodes as $node) {
-            foreach ($node->slots as $slot) {
-                if (!$slot->session) continue;
-                if ($slot->session->sessionId === $sessionId) {
-                    return new self(new HttpExecutor($url ?? static::$url), session: $slot->session);
-                }
+        return $session;
+    }
+
+    /** Like createFromSessionId(), null when no session matches; an ambiguous prefix throws */
+    public static function findSession(string $idOrPrefix, ?string $url = null): ?self
+    {
+        $matches = [];
+        foreach (static::getSessions($url) as $webdriver) {
+            $id = $webdriver->getSession()->sessionId;
+            if ($id === $idOrPrefix) {
+                return $webdriver;
+            }
+            if ($idOrPrefix !== '' && str_starts_with($id, $idOrPrefix)) {
+                $matches[] = $webdriver;
             }
         }
 
-        throw new \RuntimeException("Session with id $sessionId not found");
+        if (count($matches) > 1) {
+            throw new \RuntimeException("Session prefix $idOrPrefix is ambiguous");
+        }
+
+        return $matches[0] ?? null;
+    }
+
+    public static function hub(): string
+    {
+        return static::$url;
     }
 
     public static function closeSessionById(string $sessionId, ?string $url = null): void

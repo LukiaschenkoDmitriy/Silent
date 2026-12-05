@@ -3,8 +3,10 @@
 namespace Silent\Console;
 
 use Silent\Console\Module\ModuleFinder;
+use Silent\Console\Support\ProjectAutoload;
 use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
+use Silent\Core\Project;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -39,13 +41,17 @@ final class ConsoleKernel
     /** @var string[] */
     private array $warnings = [];
 
-    public function __construct(private readonly string $projectDir) {}
+    public function __construct(private readonly string $projectDir)
+    {
+        Project::setDir($projectDir);
+    }
 
     public function buildContainer(): ContainerBuilder
     {
         $container = new Container();
 
         $container->setParameter('silent.project_dir', $this->projectDir);
+        $container->setParameter('webdriver.project_dir', $this->projectDir);
 
         $container->registerForAutoconfiguration(Command::class)
             ->addTag(self::COMMAND_TAG);
@@ -61,6 +67,9 @@ final class ConsoleKernel
         );
 
         (new PhpFileLoader($container, new FileLocator(dirname(__DIR__, 2) . '/config')))->load('console.php');
+
+        // a Silent copy outside the project's vendor/ (a checkout) does not know the project's classes
+        ProjectAutoload::register($this->projectDir);
 
         if (realpath($this->projectDir) !== realpath(dirname(__DIR__, 2))) {
             ContainerLoader::loadServices($container, $this->projectDir);
@@ -109,6 +118,15 @@ final class ConsoleKernel
             } catch (\Throwable $e) {
                 $this->warnings[] = sprintf('Module "%s" skipped: %s', basename($moduleDir), $e->getMessage());
                 continue;
+            }
+
+            // a class that does not load would break the whole container at compile time
+            foreach ($moduleContainer->getDefinitions() as $id => $definition) {
+                $class = $definition->getClass() ?? $id;
+                if (!$definition->isSynthetic() && !$definition->isAbstract() && str_contains($class, '\\') && !class_exists($class) && !interface_exists($class)) {
+                    $this->warnings[] = sprintf('Module "%s" skipped: class %s is not autoloaded (composer dump-autoload?)', basename($moduleDir), $class);
+                    continue 2;
+                }
             }
 
             $container->merge($moduleContainer);

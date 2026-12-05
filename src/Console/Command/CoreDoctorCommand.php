@@ -9,7 +9,7 @@ use Silent\Console\Node\NodeManifest;
 use Silent\Console\Node\NodeProcesses;
 use Silent\Console\Node\SeleniumReleases;
 use Silent\Console\Session\GridSessions;
-use Silent\Console\Support\PhpClass;
+use Silent\Console\Support\SetupFinder;
 use Silent\Console\Support\ProjectAutoload;
 use Silent\Core\Env\Env;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -107,13 +107,7 @@ final class CoreDoctorCommand extends Command
             : 'No .env: SILENT_HUB and SILENT_BROWSER_VERSION use their defaults (core:install --env creates one)');
 
         ProjectAutoload::register($dir);
-        $setups = [];
-        foreach (is_dir("$dir/src") ? new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$dir/src", \FilesystemIterator::SKIP_DOTS)) : [] as $file) {
-            $code = $file->getExtension() === 'php' ? (string) file_get_contents($file->getPathname()) : '';
-            if (str_contains($code, 'CoreSetup') && ($class = PhpClass::nameInFile($file->getPathname())) !== null) {
-                $setups[] = $class;
-            }
-        }
+        $setups = SetupFinder::find($dir);
         if ($setups === []) {
             $this->add(self::WARN, 'No Setup class in src/ (core:install creates one)');
         }

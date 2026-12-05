@@ -2,47 +2,47 @@
 
 namespace Silent\Core\WebSocket;
 
+use Silent\Core\Cdp\CdpConnection;
 use Silent\Core\Command\CDP\CDPCommandInterface;
-use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
-use WebSocket\Client;
 
+/**
+ * Browser-level CDP commands over the se:cdp WebSocket of a session (WebDriver::executeWS()).
+ *
+ * The connection opens on first use and stays open with this object: state the browser keeps per
+ * DevTools session (a mock camera, overrides) lasts as long as it. For events and tab-level sessions
+ * use connection() or WebDriver::devtools().
+ */
 class WebSocket implements WebSocketInterface {
-    private Client $wsClient;
-    private int $id = 0;
+    private ?CdpConnection $connection = null;
+
     public function __construct(
         private string $wsUrl,
         private Serializer $serializer,
-    ) {
-        $this->wsClient = new Client($wsUrl, ["timeout" => 10]);
-    }
+    ) {}
 
     public function execute(CDPCommandInterface $command, bool $withoutResult = false): mixed
     {
-        $params = $command->transformParams($this->serializer->normalize($command, "json", [
-            AbstractObjectNormalizer::SKIP_NULL_VALUES => true
-        ]));
-
-        $this->wsClient->send(json_encode(["id" => $this->id++, "method" => $command->command(), "params" => $params]));
-
-        if  ($withoutResult) {
-            $this->wsClient->receive();
+        if ($withoutResult) {
+            $this->connection()->send($command);
             return null;
         }
 
-        $response = json_decode($this->wsClient->receive(), true);
+        return $this->connection()->call($command);
+    }
 
-        $result = $command->transformResult($response["result"]);
-
-        if ($command->result() == null) {
-            return $result;
+    public function connection(): CdpConnection
+    {
+        if ($this->connection === null || !$this->connection->isOpen()) {
+            $this->connection = CdpConnection::connect($this->wsUrl, $this->serializer);
         }
 
-        return $this->serializer->denormalize($result, $command->result());
+        return $this->connection;
     }
 
     public function close(): void
     {
-        $this->wsClient->close();
+        $this->connection?->close();
+        $this->connection = null;
     }
 }

@@ -39,6 +39,13 @@ final class Env
         (new Dotenv())->usePutenv()->load(...$files);
     }
 
+    /** Sets a variable for this process (and its children), over .env and the real environment */
+    public static function set(string $name, string $value): void
+    {
+        $_ENV[$name] = $_SERVER[$name] = $value;
+        putenv("$name=$value");
+    }
+
     public static function get(string $name, ?string $default = null): ?string
     {
         $value = $_ENV[$name] ?? $_SERVER[$name] ?? getenv($name);

@@ -2,10 +2,8 @@
 
 namespace Silent\Console\Command;
 
-use Silent\Console\Support\PhpClass;
-use Silent\Console\Support\ProjectAutoload;
+use Silent\Console\Support\SetupFinder;
 use Silent\Core\Env\Env;
-use Silent\Core\Setup\CoreSetup;
 use Silent\Core\Setup\SetupOptions;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -49,7 +47,7 @@ final class CoreRunCommand extends Command
         }
 
         try {
-            $class = $this->setupClass($io, $input, $dir);
+            $class = SetupFinder::resolve($dir, $input->getArgument('setup'), $input->isInteractive() ? $io : null);
         } catch (\RuntimeException $e) {
             $io->error($e->getMessage());
             return Command::FAILURE;
@@ -57,8 +55,7 @@ final class CoreRunCommand extends Command
 
         foreach ([Env::HUB => $input->getOption('hub'), Env::BROWSER_VERSION => $input->getOption('browser-version')] as $name => $value) {
             if ($value !== null) {
-                $_ENV[$name] = $_SERVER[$name] = (string) $value;
-                putenv("$name=$value");
+                Env::set($name, (string) $value);
             }
         }
 
@@ -99,63 +96,5 @@ final class CoreRunCommand extends Command
                 }
             }
         }
-    }
-
-    /** @return class-string<CoreSetup> */
-    private function setupClass(SymfonyStyle $io, InputInterface $input, string $dir): string
-    {
-        $class = $input->getArgument('setup');
-        $candidates = $class !== null ? [ltrim((string) $class, '\\')] : $this->findSetups($dir);
-
-        if ($candidates === []) {
-            throw new \RuntimeException("No Setup class in $dir/src: create one with core:install, or pass the class name");
-        }
-
-        ProjectAutoload::register($dir);
-
-        $loadable = array_values(array_filter($candidates, static fn (string $c): bool => is_subclass_of($c, CoreSetup::class)));
-        if ($loadable === []) {
-            throw new \RuntimeException(sprintf(
-                '%s is not loadable or does not extend %s: check the composer autoload and run composer dump-autoload',
-                implode(', ', $candidates),
-                CoreSetup::class,
-            ));
-        }
-
-        if (count($loadable) === 1 || !$input->isInteractive()) {
-            if (count($loadable) > 1) {
-                throw new \RuntimeException('Several Setup classes, pass one: ' . implode(', ', $loadable));
-            }
-
-            return $loadable[0];
-        }
-
-        return (string) $io->choice('Which setup?', $loadable, $loadable[0]);
-    }
-
-    /** @return list<string> classes in src/ that look like a Setup */
-    private function findSetups(string $dir): array
-    {
-        if (!is_dir("$dir/src")) {
-            return [];
-        }
-
-        $found = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$dir/src", \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-            $code = (string) file_get_contents($file->getPathname());
-            if (!str_contains($code, 'CoreSetup') && !str_contains($code, 'SetupInterface')) {
-                continue;
-            }
-            if (($class = PhpClass::nameInFile($file->getPathname())) !== null) {
-                $found[] = $class;
-            }
-        }
-        sort($found);
-
-        return $found;
     }
 }
