@@ -35,13 +35,58 @@ final class ModuleFinder
             array_push($modules, ...$this->inspect($dir, ModuleInfo::SOURCE_LOCAL));
         }
 
-        foreach ($this->vendorDirs() as $dir) {
+        foreach (self::vendorDirs($this->projectDir) as $dir) {
             array_push($modules, ...$this->inspect($dir, ModuleInfo::SOURCE_VENDOR));
         }
 
         usort($modules, static fn (ModuleInfo $a, ModuleInfo $b): int => [$a->source, $a->class] <=> [$b->source, $b->class]);
 
         return $modules;
+    }
+
+    /**
+     * Module classes of one module directory, also one this process has not autoloaded yet (just
+     * cloned or required): the psr-4 of its composer.json is registered first.
+     *
+     * @return ModuleInfo[]
+     */
+    public function inDir(string $dir, string $source): array
+    {
+        $composer = $dir . '/composer.json';
+        $data = is_file($composer) ? json_decode((string) file_get_contents($composer), true) : null;
+        $loader = new \Composer\Autoload\ClassLoader();
+        foreach ($data['autoload']['psr-4'] ?? [] as $namespace => $paths) {
+            $loader->addPsr4($namespace, array_map(static fn (string $p): string => $dir . '/' . $p, (array) $paths));
+        }
+        $loader->register();
+
+        return $this->inspect($dir, $source);
+    }
+
+    /**
+     * The module an identifier names: its class, its short name (case-insensitive), its composer
+     * package or its directory under modules/.
+     */
+    public function resolve(string $identifier): ?ModuleInfo
+    {
+        $identifier = ltrim($identifier, '\\');
+        $modules = $this->find();
+        foreach ([
+            static fn (ModuleInfo $m): bool => $m->class === $identifier,
+            static fn (ModuleInfo $m): bool => strcasecmp($m->shortName(), $identifier) === 0,
+            static fn (ModuleInfo $m): bool => $m->package() === $identifier,
+            static fn (ModuleInfo $m): bool => strcasecmp(basename($m->dir), $identifier) === 0,
+        ] as $match) {
+            $found = array_values(array_filter($modules, $match));
+            if (count($found) === 1) {
+                return $found[0];
+            }
+            if (count($found) > 1) {
+                throw new \RuntimeException(sprintf('"%s" names several modules: %s', $identifier, implode(', ', array_map(static fn (ModuleInfo $m): string => $m->class, $found))));
+            }
+        }
+
+        return null;
     }
 
     /** @return ModuleInfo[] */
@@ -83,10 +128,10 @@ final class ModuleFinder
         return $modules;
     }
 
-    /** @return string[] */
-    private function vendorDirs(): array
+    /** @return string[] directories of the composer packages of type silent-module */
+    public static function vendorDirs(string $projectDir): array
     {
-        $installed = $this->projectDir . '/vendor/composer/installed.json';
+        $installed = $projectDir . '/vendor/composer/installed.json';
         if (!is_file($installed)) {
             return [];
         }

@@ -20,6 +20,7 @@ return static function (ContainerConfigurator $container): void {
         ->exclude([
             "../src/Console/ConsoleKernel.php",
             "../src/Console/Module/ModuleInfo.php",
+            "../src/Console/Module/InstallResult.php",
             "../src/Console/Node/GridNetwork.php",
             "../src/Console/Node/NodeManifest.php",
         ]);

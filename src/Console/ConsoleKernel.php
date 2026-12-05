@@ -106,6 +106,12 @@ final class ConsoleKernel
     {
         $configs = glob($this->projectDir . '/' . ModuleFinder::MODULES_DIR . '/*/config/services.php') ?: [];
         sort($configs);
+        // modules installed as composer packages (type silent-module) ship their commands too
+        foreach (ModuleFinder::vendorDirs($this->projectDir) as $dir) {
+            if (is_file("$dir/config/services.php")) {
+                $configs[] = "$dir/config/services.php";
+            }
+        }
 
         foreach ($configs as $config) {
             $moduleDir = dirname($config, 2);

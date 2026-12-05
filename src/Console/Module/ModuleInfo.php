@@ -19,6 +19,15 @@ final readonly class ModuleInfo
         public ?string $error = null,
     ) {}
 
+    /** "name" of the composer.json of the module, null without one */
+    public function package(): ?string
+    {
+        $file = $this->dir . '/composer.json';
+        $name = is_file($file) ? (json_decode((string) file_get_contents($file), true)['name'] ?? null) : null;
+
+        return is_string($name) ? $name : null;
+    }
+
     public function shortName(): string
     {
         $pos = strrpos($this->class, '\\');

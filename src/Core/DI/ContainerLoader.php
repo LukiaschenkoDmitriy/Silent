@@ -3,7 +3,10 @@
 namespace Silent\Core\DI;
 
 use Closure;
+use Silent\Core\Database\Database;
 use Silent\Core\Module\ModuleInterface;
+use Silent\Core\Module\ModuleStore;
+use Silent\Core\Project;
 use Silent\Core\Setup\SetupInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -44,7 +47,7 @@ class ContainerLoader implements ContainerLoaderInterface {
 
         static::loadServices($builder, $setupDir);
 
-        $modules = $setupClass::modules($builder);
+        $modules = static::withDatabase($setupClass, $setupDir, $setupClass::modules($builder));
 
         foreach ($modules as $moduleClass => $params) {
             $notParams = is_int($moduleClass);
@@ -65,6 +68,41 @@ class ContainerLoader implements ContainerLoaderInterface {
             ->addMethodCall("setModules", [tagged_iterator("webdriver.module")]);
 
         $builder->compile(true);
+    }
+
+    /**
+     * Setup::modules() with the modules turned on/off for the Setup in the database (module:on, module:off).
+     * Without a database (no SILENT_DATABASE_URL) the code alone decides; when the database fails, the
+     * Setup still runs with the modules of its code, and the reason goes to stderr.
+     *
+     * @param array<int|string, mixed> $modules
+     * @return array<int|string, mixed>
+     */
+    public static function withDatabase(string $setupClass, string $projectDir, array $modules): array
+    {
+        if (!Database::configured()) {
+            return $modules;
+        }
+
+        try {
+            Project::setDir($projectDir);
+            $merged = ModuleStore::merge($modules, ModuleStore::forProject()->setupModules($setupClass));
+        } catch (\Throwable $e) {
+            fwrite(STDERR, sprintf("[Silent] Modules of the database not applied (%s): %s%s", $setupClass, $e->getMessage(), PHP_EOL));
+
+            return $modules;
+        }
+
+        // a module the database turned on whose package is gone: skipped, not fatal
+        $inCode = array_map('strval', array_map(static fn ($k, $v) => is_int($k) ? $v : $k, array_keys($modules), $modules));
+        foreach (array_keys($merged) as $class) {
+            if (!in_array($class, $inCode, true) && !class_exists($class)) {
+                fwrite(STDERR, sprintf("[Silent] Module %s is on in the database but not installed: skipped (bin/silent module:install)%s", $class, PHP_EOL));
+                unset($merged[$class]);
+            }
+        }
+
+        return $merged;
     }
 
     public static function loadServices(ContainerBuilder $builder, string $dir): void

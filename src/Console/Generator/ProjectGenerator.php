@@ -219,6 +219,9 @@ final class ProjectGenerator
                 POSTGRES_PASSWORD=silent
                 POSTGRES_DB=silent
 
+                # Database of Silent: installed modules, modules on/off per Setup (bin/silent db:migrate)
+                SILENT_DATABASE_URL=postgresql://silent:silent@localhost:5432/silent?serverVersion=17&charset=utf8
+
                 ENV;
         }
 

@@ -22,6 +22,21 @@ final class Project
         return self::$dir ?? rtrim(getenv('SILENT_PROJECT_DIR') ?: (string) getcwd(), '/');
     }
 
+    /**
+     * Name of the project in a shared database: "name" of its composer.json, else the directory name.
+     * SILENT_PROJECT overrides it.
+     */
+    public static function key(): string
+    {
+        if (($key = getenv('SILENT_PROJECT')) !== false && $key !== '') {
+            return $key;
+        }
+        $composer = self::dir() . '/composer.json';
+        $name = is_file($composer) ? (json_decode((string) file_get_contents($composer), true)['name'] ?? null) : null;
+
+        return is_string($name) && $name !== '' ? $name : basename(self::dir());
+    }
+
     /** <project>/<parts...> */
     public static function path(string ...$parts): string
     {
