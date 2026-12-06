@@ -6,6 +6,7 @@ use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
 use Silent\Core\Env\Env;
 use Silent\Core\Project;
+use Silent\Core\Session\OwnedSessions;
 use Silent\Core\Session\SessionFactory;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\Module\ModuleInterface;
@@ -27,7 +28,7 @@ abstract class CoreSetup implements SetupInterface {
         $this->dispatcher = $container->get(EventDispatcherInterface::class);
     }
 
-    /** Flags that replace the SetupOptions attribute (core:run --close-all, --new, ...) */
+    /** Flags that replace the SetupOptions attribute (core:run --new, --existing, --replace) */
     private static ?int $optionsOverride = null;
 
     /** Hub URL: SILENT_HUB (.env), null for http://localhost:4444 */
@@ -56,33 +57,53 @@ abstract class CoreSetup implements SetupInterface {
 
         $class = new \ReflectionClass(static::class);
         $attributes = $class->getAttributes(SetupOptions::class);
-        $flags = self::$optionsOverride ?? (count($attributes) === 1 ? $attributes[0]->newInstance()->flags : null);
+        $flags = self::$optionsOverride ?? (count($attributes) === 1 ? $attributes[0]->newInstance()->flags : 0);
 
-        if ($flags !== null) {
-            if ($flags & SetupOptions::GET_EXISTED_SESSION_OR_CREATE) {
-                $session = WebDriver::getFirstSession();
-                if ($session)
-                    return $this->setWebDriver($session);
-                else {
-                    return $this->setWebDriver($this->newSession());
-                }
+        // only the session this Setup created before: never one of another program on the grid
+        $sessions = $this->ownedSessions();
+        $hub = WebDriver::hub();
+        $ownId = $sessions->get(static::class, $hub);
+        $own = $ownId !== null ? static::openSession($ownId) : null;
+
+        if ($flags & SetupOptions::ONLY_REUSE) {
+            if ($own === null) {
+                throw new \RuntimeException(sprintf(
+                    'No open session of %s on %s (SetupOptions::ONLY_REUSE): run it once without it, it records the session it creates',
+                    static::class,
+                    $hub,
+                ));
             }
+            return $this->setWebDriver($own);
+        }
+        if ($own !== null && $flags & SetupOptions::REUSE_OR_CREATE) {
+            return $this->setWebDriver($own);
+        }
+        if ($own !== null && $flags & SetupOptions::REPLACE) {
+            $own->closeSession();
+        }
 
-            if ($flags & SetupOptions::ONLY_GET_EXISTED) {
-                $session = WebDriver::getFirstSession();
-                if (!$session) {
-                    throw new \RuntimeException("No existing session found (SetupOptions::ONLY_GET_EXISTED)");
-                }
-                return $this->setWebDriver($session);
-            }
+        $webdriver = $this->newSession();
+        $sessions->set(static::class, $hub, $webdriver->getSession()->sessionId);
 
-            if ($flags & SetupOptions::CLOSE_ALL_AND_CREATE_NEW) {
-                WebDriver::closeAllSessions();
-                return $this->setWebDriver($this->newSession());
+        return $this->setWebDriver($webdriver);
+    }
+
+    /** Where the sessions this Setup created are kept: <project>/var/sessions.json */
+    protected function ownedSessions(): OwnedSessions
+    {
+        return new OwnedSessions(Project::varDir() . '/sessions.json');
+    }
+
+    /** The session with exactly this id while it is open on the grid */
+    private static function openSession(string $sessionId): ?WebDriver
+    {
+        foreach (WebDriver::getSessions() as $webdriver) {
+            if ($webdriver->getSession()->sessionId === $sessionId) {
+                return $webdriver;
             }
         }
 
-        return $this->setWebDriver($this->newSession());
+        return null;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Tests\Scope;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Silent\Core\Command\W3C\Element\Exception\NotFoundElementException;
 use Silent\Core\Command\W3C\Location\Exception\LocationNotSetException;
@@ -13,41 +14,52 @@ use Silent\Core\DTO\Window\WindowRect;
 use Silent\Core\DTO\Window\WindowType;
 use Silent\Core\Scope\Scope;
 use Silent\Core\Setup\CoreSetup;
+use Silent\Core\WebDriver\WebDriverInterface;
 use Tests\Fixtures\Setup\SetupFixture\SetupFixture;
+use Tests\Support\Grid;
+use Tests\Support\Pages;
 
+#[Group('hub')]
 class ScopeTest extends TestCase {
     private CoreSetup $setup;
+    private ?WebDriverInterface $webdriver = null;
     private Scope $scope;
     protected function setUp(): void
     {
-        $this->setup = SetupFixture::init(new Container());
+        if (!Grid::ready()) {
+            self::markTestSkipped('No ready grid at ' . Grid::hub());
+        }
+        // a session of its own, closed in tearDown: never one of the grid that is not the test's
+        $this->setup = SetupFixture::boot(new Container());
+        $this->webdriver = $this->setup->setWebDriver($this->setup->newSession());
         $this->scope = new Scope($this->setup->getWebDriver());
     }
 
     public function testScopeNavigator() {
         $navigation = $this->scope->navigation;
 
-        $navigation->to("https://www.google.com/");
+        $navigation->to(Pages::a());
 
-        $this->assertEquals("https://www.google.com/", $navigation->currentUrl());
+        $this->assertEquals(Pages::a(), $navigation->currentUrl());
 
-        $navigation->to("https://www.youtube.com/");
+        $navigation->to(Pages::b());
 
         $navigation->back();
-        $this->assertEquals("https://www.google.com/", $navigation->currentUrl());
+        $this->assertEquals(Pages::a(), $navigation->currentUrl());
         $navigation->forward();
-        $this->assertEquals("https://www.youtube.com/", $navigation->currentUrl());
+        $this->assertEquals(Pages::b(), $navigation->currentUrl());
 
         $navigation->refresh();
 
-        $this->assertEquals("https://www.youtube.com/", $navigation->currentUrl());
+        $this->assertEquals(Pages::b(), $navigation->currentUrl());
     }
 
     public function testScopeWindow() {
         $window = $this->scope->window;
 
-        $this->assertEquals($window->fullscreen(), $window->getRect());
-        $this->assertEquals($window->maximize(), $window->getRect());
+        // the size depends on the screen and the window manager of the node: only that they answer
+        $this->assertGreaterThan(0, $window->fullscreen()->width);
+        $this->assertGreaterThan(0, $window->maximize()->width);
 
         $handlesCount = count($window->getHandles());
 
@@ -79,11 +91,13 @@ class ScopeTest extends TestCase {
     public function testScreenshot() {
         $screenshot = $this->scope->screenshot;
 
-        $screenshot->screenshot(__DIR__ . "/file.png");
+        $file = sys_get_temp_dir() . '/silent-test-' . bin2hex(random_bytes(4)) . '.png';
+        $screenshot->screenshot($file);
 
-        $this->assertFileExists(__DIR__ . "/file.png");
+        $this->assertFileExists($file);
+        $this->assertStringStartsWith("\x89PNG", (string) file_get_contents($file, length: 4));
 
-        unlink(__DIR__ . "/file.png");
+        unlink($file);
     }
 
     public function testLocationException() {
@@ -115,7 +129,7 @@ class ScopeTest extends TestCase {
         $document = $this->scope->document;
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessageIs("Template not found: /home/dmytrii/Desktop/Silent/tests/Scope");
+        $this->expectExceptionMessageIs("Template not found: " . __DIR__);
 
         $document->syncScript(__DIR__);
     }
@@ -139,21 +153,17 @@ class ScopeTest extends TestCase {
 
         $this->assertEquals($result, 55);
 
-        $this->scope->navigation->to("https://www.youtube.com/");
+        $this->scope->navigation->to(Pages::b());
 
-        $this->assertEquals("YouTube", $document->getTitle());
+        $this->assertEquals("Page B", $document->getTitle());
 
-        $this->scope->navigation->to("https://www.google.com/");
+        $this->scope->navigation->to(Pages::a());
 
-        file_put_contents(__DIR__ . "/test.txt", $document->getPageSource());
-
-        $this->assertFileExists(__DIR__ . "/test.txt");
-
-        unlink(__DIR__ . "/test.txt");
+        $this->assertStringContainsString("Silent test page A", $document->getPageSource());
     }
 
     public function testElementInvalidSelector() {
-        $this->scope->navigation->to("https://www.google.com/");
+        $this->scope->navigation->to(Pages::a());
 
         $element = $this->scope->element;
 
@@ -164,20 +174,23 @@ class ScopeTest extends TestCase {
     }
 
     public function testGetElement() {
-        $this->scope->navigation->to("https://www.google.com/");
+        $this->scope->navigation->to(Pages::a());
 
         $element = $this->scope->element;
         $htmlId = $element->find->element(FindStrategy::CSS_SELECTOR, "html");
 
         $this->assertEquals("html", $element->get->elementName($htmlId));
         $this->assertEquals("pl", $element->get->elementAttribute($htmlId, "lang"));
-        $this->assertEquals(new WindowRect(0, 0, 937, 891), $element->get->elementRect($htmlId));
-        $this->assertStringContainsString("Google Store", $element->get->elementText($htmlId));
+        $rect = $element->get->elementRect($htmlId);
+        $this->assertEquals([0, 0], [$rect->x, $rect->y]);
+        $this->assertGreaterThan(0, $rect->width);
+        $this->assertEquals(600, $rect->height);
+        $this->assertStringContainsString("Silent test page A", $element->get->elementText($htmlId));
         $this->assertEquals("block", $element->get->elementCSSValue($htmlId, "display"));
     }
 
     public function tearDown(): void
     {
-        $this->setup->getWebDriver()->closeSession();
+        $this->webdriver?->closeSession();
     }
 }

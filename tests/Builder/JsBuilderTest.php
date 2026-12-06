@@ -14,7 +14,7 @@ class JsBuilderTest extends TestCase {
 
     public function testBuilderWithMissedParameter() {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageIs("Missing parameter 'param2.url' for template /home/dmytrii/Desktop/Silent/tests/Builder/script.js");
+        $this->expectExceptionMessageIs("Missing parameter 'param2.url' for template " . __DIR__ . "/script.js");
 
         JsFileBuilder::build(__DIR__ . "/script.js", ["param1" => "test"]);
     }

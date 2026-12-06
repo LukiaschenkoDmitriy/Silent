@@ -23,11 +23,13 @@ final class CoreRunCommand extends Command
             ->addOption('hub', null, InputOption::VALUE_REQUIRED, 'Hub URL (overrides SILENT_HUB)')
             ->addOption('browser-version', 'b', InputOption::VALUE_REQUIRED, 'browserVersion of a new session, picks the node (overrides SILENT_BROWSER_VERSION)')
             ->addOption('new', null, InputOption::VALUE_NONE, 'Always create a new session')
-            ->addOption('existing', null, InputOption::VALUE_NONE, 'Only use an existing session, fail without one')
-            ->addOption('close-all', null, InputOption::VALUE_NONE, 'Close every session of the grid first')
+            ->addOption('existing', null, InputOption::VALUE_NONE, 'Only reuse the session this Setup created before, fail without one')
+            ->addOption('replace', null, InputOption::VALUE_NONE, 'Close the session this Setup created before, then create a new one')
             ->addOption('close', 'c', InputOption::VALUE_NONE, 'Close the session when the setup is done')
             ->setHelp(<<<'HELP'
                 Without options the session follows the #[SetupOptions] attribute of the Setup class.
+                Only a session the Setup created itself (var/sessions.json) is reused or closed, never
+                another one of the grid.
 
                   <info>bin/silent core:run</info>
                   <info>bin/silent core:run App\\Setup --new --close</info>     a clean run, nothing left open
@@ -40,9 +42,9 @@ final class CoreRunCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $dir = (string) getcwd();
 
-        $modes = array_filter(['new', 'existing', 'close-all'], static fn (string $o): bool => (bool) $input->getOption($o));
+        $modes = array_filter(['new', 'existing', 'replace'], static fn (string $o): bool => (bool) $input->getOption($o));
         if (count($modes) > 1) {
-            $io->error('Use only one of --new, --existing, --close-all');
+            $io->error('Use only one of --new, --existing, --replace');
             return Command::FAILURE;
         }
 
@@ -61,8 +63,8 @@ final class CoreRunCommand extends Command
 
         $flags = match (array_values($modes)[0] ?? null) {
             'new' => 0,
-            'existing' => SetupOptions::ONLY_GET_EXISTED,
-            'close-all' => SetupOptions::CLOSE_ALL_AND_CREATE_NEW,
+            'existing' => SetupOptions::ONLY_REUSE,
+            'replace' => SetupOptions::REPLACE,
             default => null,
         };
         $class::overrideOptions($flags);

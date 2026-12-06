@@ -2,27 +2,38 @@
 
 namespace Tests\ElementSearch;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Silent\Core\DI\Container;
 use Silent\Core\DTO\Element\FindStrategy;
 use Silent\Core\ElementSearch\ElementSearch;
 use Silent\Core\Scope\Scope;
 use Silent\Core\Setup\CoreSetup;
+use Silent\Core\WebDriver\WebDriverInterface;
 use Tests\Fixtures\Setup\SetupFixture\SetupFixture;
+use Tests\Support\Grid;
+use Tests\Support\Pages;
 
+#[Group('hub')]
 class ElementSearchTest extends TestCase {
     private ElementSearch $search;
     private Scope $scope;
     private CoreSetup $setup;
+    private ?WebDriverInterface $webdriver = null;
     protected function setUp(): void
     {
-        $this->setup = SetupFixture::init(new Container());
+        if (!Grid::ready()) {
+            self::markTestSkipped('No ready grid at ' . Grid::hub());
+        }
+        // a session of its own, closed in tearDown: never one of the grid that is not the test's
+        $this->setup = SetupFixture::boot(new Container());
+        $this->webdriver = $this->setup->setWebDriver($this->setup->newSession());
         $this->scope = new Scope($this->setup->getWebDriver());
         $this->search = new ElementSearch($this->setup->getWebDriver(), true);
     }
 
     public function testElementSearch() {
-        $this->scope->navigation->to("https://www.google.com/");
+        $this->scope->navigation->to(Pages::a());
 
         $html = $this->search->findElement(FindStrategy::CSS_SELECTOR, "html");
 
@@ -33,7 +44,7 @@ class ElementSearchTest extends TestCase {
 
         $this->assertEquals("body", $body->getName());
 
-        $this->assertEquals(891, $body->getElementProperty("clientHeight"));
+        $this->assertEquals(600, $body->getElementProperty("clientHeight"));
         $this->assertEquals(["interrupted" => false], $body->runElementFunction("scroll", [10, 20]));
         $this->assertEquals("[object HTMLBodyElement]", $body->runJsCodeOnElement(".toLocaleString()"));
 
@@ -43,6 +54,6 @@ class ElementSearchTest extends TestCase {
 
     protected function tearDown(): void
     {
-        $this->setup->getWebDriver()->closeSession();
+        $this->webdriver?->closeSession();
     }
 }

@@ -158,12 +158,13 @@ final class ProjectGenerator
              *   SILENT_HUB              hub URL, default http://localhost:4444
              *   SILENT_BROWSER_VERSION  browserVersion of new sessions: the Chrome milestone of the host nodes
              *
-             * SetupOptions:
-             *   GET_EXISTED_SESSION_OR_CREATE  reuse the first session of the hub, else create one
-             *   ONLY_GET_EXISTED               fail when there is no session
-             *   CLOSE_ALL_AND_CREATE_NEW       close every session of the hub first
+             * SetupOptions (only the session this Setup created, kept in var/sessions.json):
+             *   REUSE_OR_CREATE  reuse it while it is open, else create one
+             *   ONLY_REUSE       fail when it is closed
+             *   REPLACE          close it, then create a new one
+             * Without the attribute every run creates a new session.
              */
-            #[SetupOptions(SetupOptions::GET_EXISTED_SESSION_OR_CREATE)]
+            #[SetupOptions(SetupOptions::REUSE_OR_CREATE)]
             class Setup extends CoreSetup
             {
                 /**

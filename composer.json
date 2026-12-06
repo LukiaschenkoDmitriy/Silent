@@ -3,8 +3,12 @@
     "autoload": {
         "psr-4": {
             "Silent\\": "src/",
-            "Tests\\": "tests/",
             "Silent\\Migrations\\": "migrations/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
         }
     },
     "bin": [
