@@ -28,8 +28,8 @@ final class CoreRunCommand extends Command
             ->addOption('close', 'c', InputOption::VALUE_NONE, 'Close the session when the setup is done')
             ->setHelp(<<<'HELP'
                 Without options the session follows the #[SetupOptions] attribute of the Setup class.
-                Only a session the Setup created itself (var/sessions.json) is reused or closed, never
-                another one of the grid.
+                Only a session the Setup created itself (the sessions table, else var/sessions.json) is
+                reused or closed, never another one of the grid.
 
                   <info>bin/silent core:run</info>
                   <info>bin/silent core:run App\\Setup --new --close</info>     a clean run, nothing left open

@@ -62,17 +62,6 @@ final class CapabilitiesTest extends TestCase
         self::assertTrue((new ChromeOptions())->isEmpty());
     }
 
-    public function testDeprecatedSetters(): void
-    {
-        $options = new ChromeOptions();
-        $options->setSwitch(ChromeSwitches::WindowSize, ['900,700']);
-        $options->setFeature(ChromeFeatures::AcceptCHFrame);
-        $options->setBinary('/usr/bin/google-chrome');
-
-        self::assertSame(['--window-size=900,700', '--enable-features=AcceptCHFrame'], $options->getArgs());
-        self::assertSame('/usr/bin/google-chrome', $options->binary);
-    }
-
     public function testCapabilities(): void
     {
         $capabilities = Capabilities::chrome('156')

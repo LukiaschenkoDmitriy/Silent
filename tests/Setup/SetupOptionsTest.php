@@ -96,8 +96,7 @@ final class SetupOptionsTest extends TestCase
                 self::markTestSkipped("No sessions table: $error");
             }
             $store = SessionStore::forDatabase();
-            $file = $this->file;
-            OwnSessionSetup::$connection = static fn () => new WebDriverDBConnection(Grid::hub(), $store, legacy: new OwnedSessions($file));
+            OwnSessionSetup::$connection = static fn () => new WebDriverDBConnection(Grid::hub(), $store);
 
             $first = $this->runSetup(SetupOptions::REUSE_OR_CREATE);
             self::assertSame(OwnSessionSetup::class, $store->get($first)['owner'] ?? null);

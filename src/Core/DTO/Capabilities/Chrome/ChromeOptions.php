@@ -219,42 +219,6 @@ final class ChromeOptions
         ], static fn (mixed $v): bool => $v !== null && $v !== []) + $this->experimental;
     }
 
-    /** @deprecated arg() */
-    public function setSwitch(ChromeSwitches $switch, array $params = []): void
-    {
-        $this->arg($switch, ...array_map('strval', $params));
-    }
-
-    /** @deprecated removeArg() */
-    public function removeSwitch(ChromeSwitches $switch): void
-    {
-        $this->removeArg($switch);
-    }
-
-    /** @deprecated enableFeature() */
-    public function setFeature(ChromeFeatures $feature): void
-    {
-        $this->enableFeature($feature);
-    }
-
-    /** @deprecated binary() */
-    public function setBinary(string $binary): void
-    {
-        $this->binary = $binary;
-    }
-
-    /** @deprecated the public $extensions, or extension() */
-    public function setExtensions(array $extensions): void
-    {
-        $this->extensions = $extensions;
-    }
-
-    /** @deprecated the public $excludeSwitches, or excludeSwitch() */
-    public function setExcludeSwitches(array $switches): void
-    {
-        $this->excludeSwitches = $switches;
-    }
-
     /** @return array{0: string, 1: ?string} the switch with its leading --, the value written after = */
     private static function split(ChromeSwitches|string $switch): array
     {

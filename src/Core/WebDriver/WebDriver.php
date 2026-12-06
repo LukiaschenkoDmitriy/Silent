@@ -9,7 +9,6 @@ use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\DTO\Session\Session;
 use Silent\Core\HttpExecutor\HttpExecutorInterface;
 use Silent\Core\Session\SessionStore;
-use Silent\Core\WebDriver\Connection\SessionInfo;
 use Silent\Core\WebDriver\Connection\WebDriverConnection;
 use Silent\Core\WebDriver\Connection\WebDriverDBConnection;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
@@ -26,8 +25,6 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  */
 class WebDriver implements WebDriverInterface {
     private static string $url = "http://localhost:4444";
-    /** @var null|\Closure(string): WebDriverConnectionInterface */
-    private static ?\Closure $connector = null;
 
     private EventDispatcherInterface $dispatcher;
 
@@ -47,19 +44,10 @@ class WebDriver implements WebDriverInterface {
     public static function connect(?string $hub = null): WebDriverConnectionInterface
     {
         $hub = rtrim($hub ?? self::$url, '/');
-        if (self::$connector !== null) {
-            return (self::$connector)($hub);
-        }
 
         return SessionStore::available()
             ? new WebDriverDBConnection($hub, SessionStore::forDatabase())
             : new WebDriverConnection($hub);
-    }
-
-    /** Replaces how connect() makes connections (tests, another store); null restores it */
-    public static function useConnector(?\Closure $connector): void
-    {
-        self::$connector = $connector;
     }
 
     public function getConnection(): WebDriverConnectionInterface
@@ -177,16 +165,6 @@ class WebDriver implements WebDriverInterface {
         return new self(static::connect($url), $capabilities);
     }
 
-    public static function createFromSession(Session $session, ?string $url = null): self
-    {
-        return new self(static::connect($url)->withSession($session));
-    }
-
-    public static function createSessionWithMinimalCapabilities(?string $url = null): self
-    {
-        return new self(static::connect($url), new Capabilities());
-    }
-
     /** An open session of the hub by its id, or by a prefix that only one session has */
     public static function createFromSessionId(string $sessionId, ?string $url = null): self
     {
@@ -205,24 +183,6 @@ class WebDriver implements WebDriverInterface {
     public static function hub(): string
     {
         return static::$url;
-    }
-
-    public static function closeSessionById(string $sessionId, ?string $url = null): void
-    {
-        static::connect($url)->closeById($sessionId);
-    }
-
-    /**
-     * Every open session of the hub, of any program: close only those you created
-     * (getConnection()->sessions() also tells the owner of each)
-     *
-     * @return WebDriver[]
-     */
-    public static function getSessions(?string $url = null): array
-    {
-        $connection = static::connect($url);
-
-        return array_map(static fn (SessionInfo $info): self => new self($connection->withSession($info->session)), $connection->sessions());
     }
 
     public static function setHub(string $hub): void

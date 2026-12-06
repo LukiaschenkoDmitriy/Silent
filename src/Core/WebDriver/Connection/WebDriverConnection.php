@@ -51,11 +51,6 @@ class WebDriverConnection extends AbstractWebDriverConnection
         $this->owned()->set($owner, $this->hub, (string) $this->getSession()->sessionId);
     }
 
-    public function ownedSessions(): OwnedSessions
-    {
-        return $this->owned();
-    }
-
     protected function record(Session $session): void
     {
         // nothing to keep until a Setup owns it: the grid knows its sessions

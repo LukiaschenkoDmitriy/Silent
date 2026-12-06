@@ -6,7 +6,6 @@ use Silent\Core\DTO\Session\SessionCapabilities;
 use Silent\Core\DTO\Session\Session;
 use Silent\Core\HttpExecutor\HttpExecutorInterface;
 use Silent\Core\Project;
-use Silent\Core\Session\OwnedSessions;
 use Silent\Core\Session\SessionStore;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
@@ -16,9 +15,6 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
  *   - a session it creates is added with its capabilities, a session it closes is removed
  *   - every read checks the grid: a session closed elsewhere (another program, the grid's timeout)
  *     leaves the table, a session another program opened comes in without an owner
- *
- * The session a Setup recorded in var/sessions.json before the project had a database moves into the
- * table the first time the Setup asks for it.
  */
 class WebDriverDBConnection extends AbstractWebDriverConnection
 {
@@ -26,7 +22,6 @@ class WebDriverDBConnection extends AbstractWebDriverConnection
         string $hub,
         private readonly SessionStore $store,
         ?HttpExecutorInterface $executor = null,
-        private ?OwnedSessions $legacy = null,
     ) {
         parent::__construct($hub, $executor);
     }
@@ -77,18 +72,17 @@ class WebDriverDBConnection extends AbstractWebDriverConnection
 
     public function ownedBy(string $owner): ?SessionInfo
     {
-        $project = Project::key();
-        $row = $this->store->owned($project, $this->hub, $owner);
-        if ($row !== null) {
-            if ($this->openOnGrid($row['id'])) {
-                return $this->info($row);
-            }
-            $this->store->remove($row['id']);
-
+        $row = $this->store->owned(Project::key(), $this->hub, $owner);
+        if ($row === null) {
             return null;
         }
+        if ($this->openOnGrid($row['id'])) {
+            return $this->info($row);
+        }
+        // closed elsewhere
+        $this->store->remove($row['id']);
 
-        return $this->importLegacy($owner, $project);
+        return null;
     }
 
     public function own(string $owner): void
@@ -104,30 +98,6 @@ class WebDriverDBConnection extends AbstractWebDriverConnection
     protected function forget(string $sessionId): void
     {
         $this->store->remove($sessionId);
-        $this->legacy()->forgetSession($sessionId);
-    }
-
-    /** The session of $owner in var/sessions.json, while open: moved into the table */
-    private function importLegacy(string $owner, string $project): ?SessionInfo
-    {
-        $id = $this->legacy()->get($owner, $this->hub);
-        if ($id === null) {
-            return null;
-        }
-        $this->legacy()->forget($owner, $this->hub);
-
-        foreach ($this->gridSessions() as $info) {
-            if ($info->id() !== $id) {
-                continue;
-            }
-            if (!$this->store->add($id, $this->hub, $this->normalize($info->session), $info->node, $info->start, $project, $owner)) {
-                $this->store->setOwner($id, $project, $this->hub, $owner);
-            }
-
-            return new SessionInfo($info->session, $info->node, $info->start, $owner, $project);
-        }
-
-        return null;
     }
 
     /** @param array<string, mixed> $row */
@@ -153,10 +123,5 @@ class WebDriverDBConnection extends AbstractWebDriverConnection
         ]);
 
         return is_array($capabilities) ? $capabilities : [];
-    }
-
-    private function legacy(): OwnedSessions
-    {
-        return $this->legacy ??= new OwnedSessions(Project::varDir() . '/sessions.json');
     }
 }

@@ -126,20 +126,6 @@ final class SessionConnectionTest extends TestCase
         self::assertNull($this->db()->ownedBy('Tests\Owner'));
     }
 
-    public function testTheSessionOfVarSessionsJsonMovesIntoTheTable(): void
-    {
-        $owned = new OwnedSessions($this->file);
-        $grid = new WebDriverConnection(Grid::hub(), $owned);
-        $id = $this->opened[] = (new SessionFactory(null, $grid))->create(SessionFactory::chromeCapabilities())->getSession()->sessionId;
-        $grid->own('Tests\Owner');
-
-        $db = new WebDriverDBConnection(Grid::hub(), $this->store, legacy: $owned);
-        self::assertSame($id, $db->ownedBy('Tests\Owner')?->id());
-        self::assertNull($owned->get('Tests\Owner', Grid::hub()));
-        self::assertSame('Tests\Owner', $this->store->get($id)['owner'] ?? null);
-        self::assertSame($id, $db->ownedBy('Tests\Owner')?->id());
-    }
-
     public function testConnectPicksTheDatabase(): void
     {
         self::assertInstanceOf(WebDriverDBConnection::class, WebDriver::connect(Grid::hub()));
@@ -147,6 +133,6 @@ final class SessionConnectionTest extends TestCase
 
     private function db(): WebDriverDBConnection
     {
-        return new WebDriverDBConnection(Grid::hub(), $this->store, legacy: new OwnedSessions($this->file));
+        return new WebDriverDBConnection(Grid::hub(), $this->store);
     }
 }
