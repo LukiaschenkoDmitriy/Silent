@@ -5,10 +5,10 @@ namespace Silent\Core\Scope\W3C;
 use Silent\Core\Scope\AbstractScope;
 use Silent\Core\Command\W3C\Actions\PerformActionsCommand;
 use Silent\Core\Command\W3C\Actions\ReleaseActionsCommand;
-use Silent\Core\DTO\Actions\Actions;
+use Silent\Core\Actions\Actions;
 
 class W3CActionsScope extends AbstractScope {
-    /** @param Actions|list<array<string, mixed>> $actions the DTO, or input sources as plain arrays */
+    /** @param Actions|list<array<string, mixed>> $actions the builder, or input sources as plain arrays */
     public function performActions(Actions|array $actions): void
     {
         $this->e->execute(new PerformActionsCommand($actions, $this->s));

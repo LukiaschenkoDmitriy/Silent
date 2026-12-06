@@ -19,7 +19,7 @@ use Silent\Core\Command\CommandInterface;
 use Silent\Core\Command\W3C\Actions\PerformActionsCommand;
 use Silent\Core\Command\W3C\Actions\ReleaseActionsCommand;
 use Silent\Core\Command\W3C\W3CCommandInterface;
-use Silent\Core\DTO\Actions\Actions;
+use Silent\Core\Actions\Actions;
 use Silent\Core\HttpExecutor\HttpExecutor;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Serializer;
@@ -110,9 +110,16 @@ final class CommandSerializationTest extends TestCase
         self::assertSame(['actions' => $sources], self::params($command));
     }
 
-    public function testPerformActionsWithDto(): void
+    public function testPerformActionsWithBuilder(): void
     {
-        self::assertSame(['actions' => []], self::params(new PerformActionsCommand(new Actions([]), 'S1')));
+        $command = new PerformActionsCommand(Actions::create()->mouse()->move(10, 20)->end(), 'S1');
+
+        self::assertSame(['actions' => [
+            ['type' => 'pointer', 'id' => 'mouse', 'parameters' => ['pointerType' => 'mouse'], 'actions' => [
+                ['type' => 'pointerMove', 'duration' => 0, 'origin' => 'viewport', 'x' => 10, 'y' => 20],
+            ]],
+        ]], self::params($command));
+        self::assertSame(['actions' => []], self::params(new PerformActionsCommand([], 'S1')));
     }
 
     public function testReleaseActions(): void

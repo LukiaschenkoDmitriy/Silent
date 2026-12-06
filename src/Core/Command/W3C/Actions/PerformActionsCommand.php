@@ -2,15 +2,15 @@
 
 namespace Silent\Core\Command\W3C\Actions;
 
+use Silent\Core\Actions\Actions;
 use Silent\Core\Command\W3C\W3CSessionCommand;
-use Silent\Core\DTO\Actions\Actions;
 use Symfony\Component\Serializer\Attribute\Ignore;
 
 /**
- * POST /session/{id}/actions.
+ * POST /session/{id}/actions: the input sources from the Actions builder, or as plain arrays
+ * (W3C "Perform Actions"), which suits generated sequences of thousands of actions:
  *
- * Takes the Actions DTO, or the input sources as plain arrays (W3C "Perform Actions"), which suits
- * generated sequences of thousands of actions:
+ *   new PerformActionsCommand(Actions::create()->mouse()->move(10, 20)->click());
  *
  *   new PerformActionsCommand([
  *       ['type' => 'pointer', 'id' => 'mouse', 'parameters' => ['pointerType' => 'mouse'], 'actions' => [
@@ -19,23 +19,14 @@ use Symfony\Component\Serializer\Attribute\Ignore;
  *   ]);
  */
 final class PerformActionsCommand extends W3CSessionCommand {
-    public Actions $actions;
-    /** @var list<array<string, mixed>>|null */
+    /** @var list<array<string, mixed>> */
     #[Ignore]
-    private ?array $sources = null;
+    public readonly array $sources;
 
     /** @param Actions|list<array<string, mixed>> $actions */
-    public function __construct(
-        Actions|array $actions,
-        ?string $sessionId = null
-    )
+    public function __construct(Actions|array $actions, ?string $sessionId = null)
     {
-        if (is_array($actions)) {
-            // kept out of the serializer: plain arrays are sent as they are
-            $this->sources = $actions;
-            $actions = new Actions([]);
-        }
-        $this->actions = $actions;
+        $this->sources = $actions instanceof Actions ? $actions->toArray() : array_values($actions);
 
         parent::__construct($sessionId);
     }
@@ -52,6 +43,7 @@ final class PerformActionsCommand extends W3CSessionCommand {
 
     public function transformParams(array $params): mixed
     {
-        return $this->sources !== null ? ['actions' => $this->sources] : $params["actions"];
+        // sent as they are, not through the serializer
+        return ['actions' => $this->sources];
     }
 }
