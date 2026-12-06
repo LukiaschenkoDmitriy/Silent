@@ -12,6 +12,7 @@ use Silent\Core\Module\ModuleInterface;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
 use Silent\Core\WebDriver\Events\BeforeCreateSessionEvent;
 use Silent\Core\WebDriver\WebDriver;
+use Silent\Core\WebDriver\WebDriverConnectionInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -31,7 +32,8 @@ final class SessionFactory
 {
     public function __construct(
         private readonly ?EventDispatcherInterface $dispatcher = null,
-        private readonly ?string $hub = null,
+        /** The hub (default WebDriver::hub()) or the connection to create the session through */
+        private readonly string|WebDriverConnectionInterface|null $hub = null,
     ) {}
 
     /** Chrome, with browserVersion from $browserVersion or SILENT_BROWSER_VERSION (picks the node) */
@@ -63,7 +65,8 @@ final class SessionFactory
 
         $dispatcher->dispatch(new BeforeCreateSessionEvent($capabilities, $options));
 
-        $webdriver = WebDriver::createSession($capabilities, $this->hub)->init();
+        $connection = $this->hub instanceof WebDriverConnectionInterface ? $this->hub : WebDriver::connect($this->hub);
+        $webdriver = (new WebDriver($connection, $capabilities))->init();
         $webdriver->setEventDispatcher($dispatcher);
 
         try {

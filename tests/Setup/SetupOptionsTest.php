@@ -5,7 +5,12 @@ namespace Tests\Setup;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Silent\Core\DI\Container;
+use Silent\Core\Database\Database;
+use Silent\Core\Env\Env;
 use Silent\Core\Session\OwnedSessions;
+use Silent\Core\Session\SessionStore;
+use Silent\Core\WebDriver\Connection\WebDriverConnection;
+use Silent\Core\WebDriver\Connection\WebDriverDBConnection;
 use Silent\Core\Session\SessionFactory;
 use Silent\Core\Setup\SetupOptions;
 use Silent\Core\WebDriver\WebDriver;
@@ -37,9 +42,10 @@ final class SetupOptionsTest extends TestCase
     protected function tearDown(): void
     {
         OwnSessionSetup::overrideOptions(null);
+        OwnSessionSetup::$connection = null;
         foreach (array_unique($this->opened) as $id) {
             if (self::isOpen($id)) {
-                WebDriver::closeSessionById($id, Grid::hub());
+                (new WebDriverConnection(Grid::hub(), new OwnedSessions($this->file)))->closeById($id);
             }
         }
         if (isset($this->file) && is_file($this->file)) {
@@ -72,9 +78,46 @@ final class SetupOptionsTest extends TestCase
         self::assertTrue(self::isOpen($other), 'closed a session it did not create');
 
         // the own session closed elsewhere: a new one
-        WebDriver::closeSessionById($replaced, Grid::hub());
+        (new WebDriverConnection(Grid::hub(), new OwnedSessions($this->file)))->closeById($replaced);
         self::assertNotSame($replaced, $this->runSetup(SetupOptions::REUSE_OR_CREATE));
         self::assertTrue(self::isOpen($other));
+    }
+
+    /** The same with the sessions in the database */
+    public function testOnlyTheOwnSessionIsReusedOrClosedWithTheDatabase(): void
+    {
+        $previous = Env::get(Database::ENV);
+        if ($previous === null) {
+            Env::set(Database::ENV, 'postgresql://silent:silent@localhost:5432/silent?serverVersion=17&charset=utf8');
+        }
+        SessionStore::reset();
+        try {
+            if (!SessionStore::available($error)) {
+                self::markTestSkipped("No sessions table: $error");
+            }
+            $store = SessionStore::forDatabase();
+            $file = $this->file;
+            OwnSessionSetup::$connection = static fn () => new WebDriverDBConnection(Grid::hub(), $store, legacy: new OwnedSessions($file));
+
+            $first = $this->runSetup(SetupOptions::REUSE_OR_CREATE);
+            self::assertSame(OwnSessionSetup::class, $store->get($first)['owner'] ?? null);
+            self::assertSame($first, $this->runSetup(SetupOptions::ONLY_REUSE));
+
+            $replaced = $this->runSetup(SetupOptions::REPLACE);
+            self::assertNotSame($first, $replaced);
+            self::assertFalse(self::isOpen($first));
+            self::assertNull($store->get($first));
+
+            // closed elsewhere: the table follows the grid, a new one
+            (new WebDriverConnection(Grid::hub(), new OwnedSessions($this->file)))->closeById($replaced);
+            $new = $this->runSetup(SetupOptions::REUSE_OR_CREATE);
+            self::assertNotSame($replaced, $new);
+            self::assertNull($store->get($replaced));
+            $store->remove($new);
+        } finally {
+            Env::set(Database::ENV, $previous ?? '');
+            SessionStore::reset();
+        }
     }
 
     private function runSetup(int $flags): string
@@ -91,12 +134,6 @@ final class SetupOptionsTest extends TestCase
 
     private static function isOpen(string $id): bool
     {
-        foreach (WebDriver::getSessions(Grid::hub()) as $webdriver) {
-            if ($webdriver->getSession()->sessionId === $id) {
-                return true;
-            }
-        }
-
-        return false;
+        return (new WebDriverConnection(Grid::hub()))->find($id) !== null;
     }
 }

@@ -55,8 +55,8 @@ final class SessionCloseCommand extends Command
             return Command::SUCCESS;
         }
 
-        $io->table(['Session', 'Browser', 'Node', 'Age'], array_map(static fn (array $s): array => [
-            $s['id'], "{$s['browser']} {$s['version']}", $s['node'], GridSessions::age($s['start']),
+        $io->table(['Session', 'Browser', 'Node', 'Age', 'Owner'], array_map(static fn (array $s): array => [
+            $s['id'], "{$s['browser']} {$s['version']}", $s['node'], GridSessions::age($s['start']), GridSessions::owner($s),
         ], $selected));
 
         if ($input->isInteractive() && !$io->confirm(sprintf('Close %d session(s)?', count($selected)), false)) {
@@ -104,7 +104,7 @@ final class SessionCloseCommand extends Command
         } else {
             $choices = [];
             foreach ($sessions as $session) {
-                $choices[$session['id']] = sprintf('%s %s on %s, %s old', $session['browser'], $session['version'], $session['node'], GridSessions::age($session['start']));
+                $choices[$session['id']] = sprintf('%s %s on %s, %s old, %s', $session['browser'], $session['version'], $session['node'], GridSessions::age($session['start']), GridSessions::owner($session));
             }
             $picked = (array) $io->choice('Sessions to close (comma separated)', $choices, null, true);
             $selected = array_values(array_filter($sessions, static fn (array $s): bool => in_array($s['id'], $picked, true)));

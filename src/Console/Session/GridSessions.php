@@ -3,10 +3,14 @@
 namespace Silent\Console\Session;
 
 use Silent\Core\Env\Env;
+use Silent\Core\WebDriver\Connection\SessionInfo;
+use Silent\Core\WebDriver\WebDriver;
+use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Sessions of a Selenium grid, read from the hub /status.
+ * Sessions of a Selenium grid for the commands: listed and closed through the connection of the hub
+ * (WebDriver::connect()), the raw /status for the doctor.
  */
 final class GridSessions
 {
@@ -21,34 +25,42 @@ final class GridSessions
     }
 
     /**
-     * @return list<array{id: string, node: string, browser: string, version: string, platform: string, start: ?\DateTimeImmutable}>
+     * The open sessions of the hub, through its connection (WebDriver::connect()): with a database
+     * the sessions table, brought in step with the grid
+     *
+     * @return list<array{id: string, node: string, browser: string, version: string, platform: string, start: ?\DateTimeImmutable, owner: ?string, project: ?string}>
      */
     public function list(string $hub): array
     {
-        $sessions = [];
-        foreach ($this->status($hub)['nodes'] ?? [] as $node) {
-            foreach ($node['slots'] ?? [] as $slot) {
-                $session = $slot['session'] ?? null;
-                if (!is_array($session)) {
-                    continue;
-                }
-                $capabilities = $session['capabilities'] ?? [];
-                $start = self::parseTime($session['start'] ?? null);
-
-                $sessions[] = [
-                    'id' => (string) $session['sessionId'],
-                    'node' => (string) ($node['uri'] ?? '?'),
-                    'browser' => (string) ($capabilities['browserName'] ?? '?'),
-                    'version' => (string) ($capabilities['browserVersion'] ?? '?'),
-                    'platform' => (string) ($capabilities['platformName'] ?? '?'),
-                    'start' => $start,
-                ];
-            }
+        try {
+            $sessions = WebDriver::connect($hub)->sessions();
+        } catch (TransportExceptionInterface $e) {
+            throw new \RuntimeException("The hub $hub is not reachable: " . $e->getMessage(), 0, $e);
+        } catch (\Throwable $e) {
+            throw new \RuntimeException("Cannot read the sessions of $hub: " . $e->getMessage(), 0, $e);
         }
 
-        usort($sessions, static fn (array $a, array $b): int => ($a['start'] <=> $b['start']));
+        return array_map(static fn (SessionInfo $info): array => [
+            'id' => $info->id(),
+            'node' => $info->node ?? '?',
+            'browser' => $info->browserName() ?? '?',
+            'version' => $info->browserVersion() ?? '?',
+            'platform' => $info->session->capabilities?->platformName ?? '?',
+            'start' => $info->start,
+            'owner' => $info->owner,
+            'project' => $info->project,
+        ], $sessions);
+    }
 
-        return $sessions;
+    /** Who created a session of list(): "Setup class (project)", "-" for another program */
+    public static function owner(array $session): string
+    {
+        if (($session['owner'] ?? null) === null) {
+            return '-';
+        }
+        $short = substr((string) strrchr('\\' . $session['owner'], '\\'), 1);
+
+        return $session['project'] !== null ? "$short ({$session['project']})" : $short;
     }
 
     /** Current page of a session, null when the session does not answer */
@@ -63,12 +75,10 @@ final class GridSessions
         return is_string($value) ? $value : null;
     }
 
+    /** Closes a session and forgets it where its connection keeps it */
     public function close(string $hub, string $sessionId): void
     {
-        $response = $this->http->request('DELETE', "$hub/session/$sessionId", ['timeout' => 30]);
-        if ($response->getStatusCode() >= 400) {
-            throw new \RuntimeException(sprintf('Hub answered %d: %s', $response->getStatusCode(), $response->getContent(false)));
-        }
+        WebDriver::connect($hub)->closeById($sessionId);
     }
 
     /** @return array<string, mixed> the "value" of /status */
@@ -94,20 +104,6 @@ final class GridSessions
             $seconds < 86400 => sprintf('%dh %02dm', intdiv($seconds, 3600), intdiv($seconds % 3600, 60)),
             default => sprintf('%dd %dh', intdiv($seconds, 86400), intdiv($seconds % 86400, 3600)),
         };
-    }
-
-    private static function parseTime(mixed $time): ?\DateTimeImmutable
-    {
-        if (!is_string($time) || $time === '') {
-            return null;
-        }
-
-        try {
-            // the hub sends nanoseconds, more than DateTime parses
-            return new \DateTimeImmutable((string) preg_replace('/(\.\d{6})\d+/', '$1', $time));
-        } catch (\Exception) {
-            return null;
-        }
     }
 
     /** Timezone to show times in: TZ, else the system one (/etc/localtime), else date.timezone */

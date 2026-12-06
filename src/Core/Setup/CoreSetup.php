@@ -6,7 +6,6 @@ use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
 use Silent\Core\Env\Env;
 use Silent\Core\Project;
-use Silent\Core\Session\OwnedSessions;
 use Silent\Core\Session\SessionFactory;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\Module\ModuleInterface;
@@ -14,6 +13,7 @@ use Silent\Core\Module\ModuleRegistry;
 use Silent\Core\Registry\RegistryInterface;
 use Silent\Core\Setup\Events\ModuleRegisterEvent;
 use Silent\Core\WebDriver\WebDriver;
+use Silent\Core\WebDriver\WebDriverConnectionInterface;
 use Silent\Core\WebDriver\WebDriverInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -53,24 +53,21 @@ abstract class CoreSetup implements SetupInterface {
     {
         if (isset($this->webdriver)) return $this->webdriver;
 
-        if ($this->hub()) WebDriver::setHub($this->hub());
-
         $class = new \ReflectionClass(static::class);
         $attributes = $class->getAttributes(SetupOptions::class);
         $flags = self::$optionsOverride ?? (count($attributes) === 1 ? $attributes[0]->newInstance()->flags : 0);
 
         // only the session this Setup created before: never one of another program on the grid
-        $sessions = $this->ownedSessions();
-        $hub = WebDriver::hub();
-        $ownId = $sessions->get(static::class, $hub);
-        $own = $ownId !== null ? static::openSession($ownId) : null;
+        $connection = $this->connection();
+        $owned = $connection->ownedBy(static::class);
+        $own = $owned !== null ? new WebDriver($connection->withSession($owned->session)) : null;
 
         if ($flags & SetupOptions::ONLY_REUSE) {
             if ($own === null) {
                 throw new \RuntimeException(sprintf(
                     'No open session of %s on %s (SetupOptions::ONLY_REUSE): run it once without it, it records the session it creates',
                     static::class,
-                    $hub,
+                    $connection->hub(),
                 ));
             }
             return $this->setWebDriver($own);
@@ -82,28 +79,21 @@ abstract class CoreSetup implements SetupInterface {
             $own->closeSession();
         }
 
-        $webdriver = $this->newSession();
-        $sessions->set(static::class, $hub, $webdriver->getSession()->sessionId);
+        $webdriver = $this->createSession($connection);
+        $webdriver->getConnection()->own(static::class);
 
         return $this->setWebDriver($webdriver);
     }
 
-    /** Where the sessions this Setup created are kept: <project>/var/sessions.json */
-    protected function ownedSessions(): OwnedSessions
+    /**
+     * The connection the sessions of this Setup go through: WebDriver::connect() to hub(), which keeps
+     * them in the database when there is one (else the grid and var/sessions.json)
+     */
+    protected function connection(): WebDriverConnectionInterface
     {
-        return new OwnedSessions(Project::varDir() . '/sessions.json');
-    }
+        if ($this->hub()) WebDriver::setHub($this->hub());
 
-    /** The session with exactly this id while it is open on the grid */
-    private static function openSession(string $sessionId): ?WebDriver
-    {
-        foreach (WebDriver::getSessions() as $webdriver) {
-            if ($webdriver->getSession()->sessionId === $sessionId) {
-                return $webdriver;
-            }
-        }
-
-        return null;
+        return WebDriver::connect($this->hub());
     }
 
     /**
@@ -113,9 +103,12 @@ abstract class CoreSetup implements SetupInterface {
      */
     public function newSession(): WebDriverInterface
     {
-        if ($this->hub()) WebDriver::setHub($this->hub());
+        return $this->createSession($this->connection());
+    }
 
-        return (new SessionFactory($this->dispatcher))->create($this->capabilities(), $this->moduleRegistry->all());
+    private function createSession(WebDriverConnectionInterface $connection): WebDriver
+    {
+        return (new SessionFactory($this->dispatcher, $connection))->create($this->capabilities(), $this->moduleRegistry->all());
     }
 
     /** Chrome, browserVersion from SILENT_BROWSER_VERSION (picks the node); override to add options */

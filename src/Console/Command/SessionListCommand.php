@@ -10,7 +10,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'session:list', description: 'List the sessions open in the Selenium grid')]
+#[AsCommand(name: 'session:list', description: 'List the sessions open in the Selenium grid, with the Setup that created each')]
 final class SessionListCommand extends Command
 {
     public function __construct(private readonly GridSessions $sessions)
@@ -52,7 +52,7 @@ final class SessionListCommand extends Command
         }
 
         $withUrl = (bool) $input->getOption('url');
-        $headers = ['Session', 'Browser', 'Node', 'Started', 'Age'];
+        $headers = ['Session', 'Browser', 'Node', 'Started', 'Age', 'Owner'];
         if ($withUrl) {
             $headers[] = 'Page';
         }
@@ -65,6 +65,7 @@ final class SessionListCommand extends Command
                 $session['node'],
                 $session['start']?->setTimezone(GridSessions::localTimezone())->format('Y-m-d H:i') ?? '?',
                 GridSessions::age($session['start']),
+                GridSessions::owner($session),
             ];
             if ($withUrl) {
                 $row[] = $this->sessions->currentUrl($hub, $session['id']) ?? '<comment>no answer</comment>';

@@ -28,6 +28,29 @@ final class OwnedSessions
         });
     }
 
+    /** Forgets $sessionId whoever owns it (it was closed) */
+    public function forgetSession(string $sessionId): void
+    {
+        if (!in_array($sessionId, $this->read(), true)) {
+            return;
+        }
+        $this->write(static fn (array $all): array => array_filter($all, static fn (string $id): bool => $id !== $sessionId));
+    }
+
+    /** @return array<string, string> owner by session id, of the sessions on $hub */
+    public function owners(string $hub): array
+    {
+        $prefix = rtrim($hub, '/') . ' ';
+        $owners = [];
+        foreach ($this->read() as $key => $id) {
+            if (str_starts_with($key, $prefix)) {
+                $owners[$id] = substr($key, strlen($prefix));
+            }
+        }
+
+        return $owners;
+    }
+
     public function file(): string
     {
         return $this->file;

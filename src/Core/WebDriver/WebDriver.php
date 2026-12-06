@@ -2,103 +2,112 @@
 
 namespace Silent\Core\WebDriver;
 
-use Silent\Core\CDPExecutor\CDPExecutor;
-use Silent\Core\CDPExecutor\CDPExecutorInterface;
+use Silent\Core\Cdp\CdpSession;
 use Silent\Core\Command\CDP\CDPCommandInterface;
-use Silent\Core\Command\W3C\Session\DeleteSessionCommand;
-use Silent\Core\Command\W3C\Session\NewSessionCommand;
-use Silent\Core\Command\W3C\StatusCommand;
 use Silent\Core\Command\W3C\W3CCommandInterface;
-use Silent\Core\Command\W3C\W3CSessionCommand;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\DTO\Capabilities\CapabilityMatch;
 use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
 use Silent\Core\DTO\Session\Session;
-use Silent\Core\DTO\Status\Status;
-use Silent\Core\HttpExecutor\HttpExecutor;
 use Silent\Core\HttpExecutor\HttpExecutorInterface;
+use Silent\Core\Session\SessionStore;
+use Silent\Core\WebDriver\Connection\SessionInfo;
+use Silent\Core\WebDriver\Connection\WebDriverConnection;
+use Silent\Core\WebDriver\Connection\WebDriverDBConnection;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
 use Silent\Core\WebDriver\Events\BeforeCreateSessionEvent;
-use Silent\Core\Cdp\CdpSession;
-use Silent\Core\Command\W3C\Window\GetCurrentWindowCommand;
-use Silent\Core\WebSocket\WebSocket;
-use Silent\Core\WebSocket\WebSocketInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
+/**
+ * A browser session, reached through a connection (WebDriverConnectionInterface): commands go to the
+ * session of the connection; where sessions are created, found and recorded is up to the connection.
+ *
+ *   $webdriver = WebDriver::createSession($capabilities)->init();   // new session
+ *   $webdriver = WebDriver::createFromSessionId('89eeacb4');        // an open one
+ *   WebDriver::connect()->sessions();                               // the open sessions of the hub
+ */
 class WebDriver implements WebDriverInterface {
     private static string $url = "http://localhost:4444";
-    private Session $session;
-    private HttpExecutorInterface $executor;
-    private CDPExecutorInterface $cdpExecutor;
-    private ?WebSocketInterface $ws = null;
-    /** @var array<string, CdpSession> DevTools sessions by window handle */
-    private array $devtools = [];
+    /** @var null|\Closure(string): WebDriverConnectionInterface */
+    private static ?\Closure $connector = null;
+
     private EventDispatcherInterface $dispatcher;
-    private Capabilities $capabilities;
+
     public function __construct(
-        HttpExecutorInterface $httpExecutor,
-        ?Capabilities $capabilities = null, 
-        ?Session $session = null,
-    )
+        private readonly WebDriverConnectionInterface $connection,
+        private ?Capabilities $capabilities = null,
+    ) {
+        if (!$connection->hasSession() && $capabilities === null) {
+            throw new \InvalidArgumentException('Provide a connection with a session, or capabilities for a new one');
+        }
+    }
+
+    /**
+     * The connection to $hub (default the hub of setHub()): WebDriverDBConnection when the database
+     * of SILENT_DATABASE_URL answers and is migrated, else WebDriverConnection (the grid alone)
+     */
+    public static function connect(?string $hub = null): WebDriverConnectionInterface
     {
-        if ($session) {
-            $this->session = $session;
-        } else {
-            $this->capabilities = $capabilities;
+        $hub = rtrim($hub ?? self::$url, '/');
+        if (self::$connector !== null) {
+            return (self::$connector)($hub);
         }
 
-        if (!$session && !$capabilities) {
-            throw new \Exception("Provide Session or Capabilities");
-        }
-        
-        $this->executor = $httpExecutor;
+        return SessionStore::available()
+            ? new WebDriverDBConnection($hub, SessionStore::forDatabase())
+            : new WebDriverConnection($hub);
+    }
 
-        if (isset($this->session)) {
-            $this->cdpExecutor = new CDPExecutor($httpExecutor, $session->sessionId);
-        }
+    /** Replaces how connect() makes connections (tests, another store); null restores it */
+    public static function useConnector(?\Closure $connector): void
+    {
+        self::$connector = $connector;
+    }
+
+    public function getConnection(): WebDriverConnectionInterface
+    {
+        return $this->connection;
     }
 
     public function setEventDispatcher(EventDispatcherInterface $dispatcher): void
     {
         $this->dispatcher = $dispatcher;
-        $this->executor->setEventDispatcher($dispatcher);
+        $this->connection->getExecutor()->setEventDispatcher($dispatcher);
     }
 
     public function getEventDispatcher(): ?EventDispatcherInterface
     {
-        if (!isset($this->dispatcher)) return null;
-        return $this->dispatcher;
+        return $this->dispatcher ?? null;
     }
 
     public function getExecutor(): HttpExecutorInterface
     {
-        return $this->executor;
+        return $this->connection->getExecutor();
     }
 
     public function getCapabilities(): ?Capabilities {
-        return isset($this->capabilities) ? $this->capabilities : null;
+        return $this->capabilities ?? $this->connection->getCapabilities();
     }
 
+    /** Creates the session with the capabilities given, unless the connection has one already */
     public function init(): WebDriver {
-        if (isset($this->capabilities)) {
-            if (!$this->capabilities->alwaysMatch) {
-                $this->capabilities->alwaysMatch = new CapabilityMatch();
-                $this->capabilities->alwaysMatch->chromeOptions = new ChromeOptions();
-            }
+        if ($this->connection->hasSession() || $this->capabilities === null) {
+            return $this;
+        }
 
-            if (isset($this->dispatcher)) {
-                $this->dispatcher->dispatch(new BeforeCreateSessionEvent($this->capabilities, $this->capabilities->alwaysMatch->chromeOptions));
-            }
+        if (!$this->capabilities->alwaysMatch) {
+            $this->capabilities->alwaysMatch = new CapabilityMatch();
+            $this->capabilities->alwaysMatch->chromeOptions = new ChromeOptions();
+        }
 
-            $this->session = $this->executor->execute(new NewSessionCommand($this->capabilities));
+        if (isset($this->dispatcher)) {
+            $this->dispatcher->dispatch(new BeforeCreateSessionEvent($this->capabilities, $this->capabilities->alwaysMatch->chromeOptions));
+        }
 
-            if (!isset($this->cdpExecutor)) {
-                $this->cdpExecutor = new CDPExecutor($this->executor, $this->session->sessionId);
-            }
+        $session = $this->connection->open($this->capabilities);
 
-            if (isset($this->dispatcher)) {
-                $this->dispatcher->dispatch(new AfterCreateSessionEvent($this->session, $this));
-            }
+        if (isset($this->dispatcher)) {
+            $this->dispatcher->dispatch(new AfterCreateSessionEvent($session, $this));
         }
 
         return $this;
@@ -106,24 +115,16 @@ class WebDriver implements WebDriverInterface {
 
     public function executeW3C(W3CCommandInterface $w3CCommand): mixed
     {
-        if (!isset($this->session)) {
-            throw new \Exception("Session not found, run Webdriver->init() to create session");
-        }        
+        $this->requireSession();
 
-        if ($w3CCommand instanceof W3CSessionCommand) {
-            $w3CCommand->setSessionId($this->session->sessionId);
-        }
-
-        return $this->executor->execute($w3CCommand);
+        return $this->connection->executeW3C($w3CCommand);
     }
 
     public function executeCDP(CDPCommandInterface $command): mixed
     {
-        if (!isset($this->session)) {
-            throw new \Exception("Session not found, run Webdriver->init() to create session");
-        }
+        $this->requireSession();
 
-        return $this->cdpExecutor->execute($command);
+        return $this->connection->executeCDP($command);
     }
 
     /**
@@ -133,7 +134,9 @@ class WebDriver implements WebDriverInterface {
      */
     public function executeWS(CDPCommandInterface $command): mixed
     {
-        return $this->webSocket()->execute($command);
+        $this->requireSession();
+
+        return $this->connection->executeWS($command);
     }
 
     /**
@@ -143,92 +146,67 @@ class WebDriver implements WebDriverInterface {
      */
     public function devtools(): CdpSession
     {
-        $targetId = $this->currentWindow();
-        $session = $this->devtools[$targetId] ?? null;
-        if ($session === null || !$session->isAttached()) {
-            $session = $this->devtools[$targetId] = $this->webSocket()->connection()->attach($targetId);
-        }
+        $this->requireSession();
 
-        return $session;
+        return $this->connection->devtools();
     }
 
     /** Handle of the current window, which is the DevTools target id of its tab */
     public function currentWindow(): string
     {
-        return (string) $this->executeW3C(new GetCurrentWindowCommand());
-    }
+        $this->requireSession();
 
-    private function webSocket(): WebSocketInterface
-    {
-        if (!isset($this->session)) {
-            throw new \Exception("Session not found, run Webdriver->init() to create session");
-        }
-        if (($this->session->capabilities->seCdp ?? null) === null) {
-            throw new \RuntimeException('The session has no se:cdp endpoint: the grid does not expose CDP for it');
-        }
-
-        return $this->ws ??= new WebSocket($this->session->capabilities->seCdp, $this->executor->serializer());
+        return $this->connection->currentWindow();
     }
 
     public function getSession(): Session
     {
-        return $this->session;
+        $this->requireSession();
+
+        return $this->connection->getSession();
     }
 
     public function closeSession(): void
     {
-        $this->ws?->close();
-        $this->devtools = [];
-        $this->executor->execute(new DeleteSessionCommand($this->session->sessionId));
+        $this->requireSession();
+        $this->connection->close();
+    }
+
+    private function requireSession(): void
+    {
+        if (!$this->connection->hasSession()) {
+            throw new \LogicException('Session not found, run WebDriver->init() to create the session');
+        }
     }
 
     public static function createSession(Capabilities $capabilities, ?string $url = null): self
     {
-        return new self(new HttpExecutor($url ?? static::$url), capabilities: $capabilities);
+        return new self(static::connect($url), $capabilities);
     }
 
     public static function createFromSession(Session $session, ?string $url = null): self
     {
-        return new self(new HttpExecutor($url ?? static::$url), session: $session);
+        return new self(static::connect($url)->withSession($session));
     }
 
     public static function createSessionWithMinimalCapabilities(?string $url = null): self
     {
-        return new self(new HttpExecutor($url ?? static::$url), new Capabilities(
-            new CapabilityMatch()
-        ));
+        return new self(static::connect($url), new Capabilities(new CapabilityMatch()));
     }
 
-    /** An open session of the grid by its id, or by a prefix that only one session has */
+    /** An open session of the hub by its id, or by a prefix that only one session has */
     public static function createFromSessionId(string $sessionId, ?string $url = null): self
     {
-        $session = static::findSession($sessionId, $url);
-        if ($session === null) {
-            throw new \RuntimeException("Session with id $sessionId not found");
-        }
-
-        return $session;
+        return static::findSession($sessionId, $url) ?? throw new \RuntimeException("Session with id $sessionId not found");
     }
 
     /** Like createFromSessionId(), null when no session matches; an ambiguous prefix throws */
     public static function findSession(string $idOrPrefix, ?string $url = null): ?self
     {
-        $matches = [];
-        foreach (static::getSessions($url) as $webdriver) {
-            $id = $webdriver->getSession()->sessionId;
-            if ($id === $idOrPrefix) {
-                return $webdriver;
-            }
-            if ($idOrPrefix !== '' && str_starts_with($id, $idOrPrefix)) {
-                $matches[] = $webdriver;
-            }
-        }
+        $connection = static::connect($url);
+        $info = $connection->find($idOrPrefix);
 
-        if (count($matches) > 1) {
-            throw new \RuntimeException("Session prefix $idOrPrefix is ambiguous");
-        }
-
-        return $matches[0] ?? null;
+        return $info === null ? null : new self($connection->withSession($info->session));
     }
 
     public static function hub(): string
@@ -238,33 +216,24 @@ class WebDriver implements WebDriverInterface {
 
     public static function closeSessionById(string $sessionId, ?string $url = null): void
     {
-        (new HttpExecutor($url ?? static::$url))->execute(new DeleteSessionCommand($sessionId));
+        static::connect($url)->closeById($sessionId);
     }
 
     /**
-     * Every open session of the grid, of any program: close only those you created
+     * Every open session of the hub, of any program: close only those you created
+     * (getConnection()->sessions() also tells the owner of each)
      *
      * @return WebDriver[]
      */
     public static function getSessions(?string $url = null): array
     {
-        /** @var Status $status */
-        $executor = new HttpExecutor($url ?? static::$url);
-        $status = $executor->execute(new StatusCommand());
+        $connection = static::connect($url);
 
-        $sessions = [];
-        foreach ($status->nodes as $node) {
-            foreach ($node->slots as $slot) {
-                if (!$slot->session) continue;
-                $sessions[] = new self($executor, session: $slot->session);
-            }
-        }
-
-        return $sessions;
+        return array_map(static fn (SessionInfo $info): self => new self($connection->withSession($info->session)), $connection->sessions());
     }
 
     public static function setHub(string $hub): void
     {
-        self::$url = $hub;
+        self::$url = rtrim($hub, '/');
     }
 }
