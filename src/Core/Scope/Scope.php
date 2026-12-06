@@ -2,7 +2,6 @@
 
 namespace Silent\Core\Scope;
 
-use Silent\Core\CDPExecutor\CDPExecutor;
 use Silent\Core\Scope\Chromium\ChromiumScope;
 use Silent\Core\Scope\W3C\Element\W3CElementScope;
 use Silent\Core\Scope\W3C\W3CActionsScope;
@@ -15,12 +14,6 @@ use Silent\Core\Scope\W3C\W3CNavigationScope;
 use Silent\Core\Scope\W3C\W3CScreenshotScope;
 use Silent\Core\Scope\W3C\W3CTimeoutScope;
 use Silent\Core\Scope\W3C\W3CWindowScope;
-use Silent\Core\Command\W3C\Session\DeleteSessionCommand;
-use Silent\Core\Command\W3C\Session\NewSessionCommand;
-use Silent\Core\Command\W3C\StatusCommand;
-use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Session\Session;
-use Silent\Core\DTO\Status\Status;
 use Silent\Core\WebDriver\WebDriverInterface;
 
 class Scope extends AbstractScope {
@@ -51,20 +44,5 @@ class Scope extends AbstractScope {
         $this->timeout = new W3CTimeoutScope($webdriver);
         $this->window = new W3CWindowScope($webdriver);
         $this->chromium = new ChromiumScope($webdriver);
-    }
-
-    public function getStatus(): Status
-    {
-        return $this->e->execute(new StatusCommand());
-    }
-
-    public function newSession(Capabilities $capabilities): Session
-    {
-        return $this->e->execute(new NewSessionCommand($capabilities));
-    }
-
-    public function deleteSession(string $sessionId): void
-    {
-        $this->e->execute(new DeleteSessionCommand($sessionId));
     }
 }

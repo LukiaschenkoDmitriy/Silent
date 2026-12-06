@@ -20,14 +20,6 @@
             "email": "lukiaschenkoff@gmail.com"
         }
     ],
-    "extra": {
-        "merge-plugin": {
-            "include": [
-                "modules/*/composer.json"
-            ],
-            "merge-dev": true
-        }
-    },
     "require": {
         "php": ">=8.4",
         "symfony/http-client": "^8.1",

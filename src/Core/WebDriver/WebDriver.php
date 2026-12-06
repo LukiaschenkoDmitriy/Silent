@@ -75,7 +75,7 @@ class WebDriver implements WebDriverInterface {
         return $this->executor;
     }
 
-    public function getCapabilitites(): ?Capabilities {
+    public function getCapabilities(): ?Capabilities {
         return isset($this->capabilities) ? $this->capabilities : null;
     }
 
@@ -241,40 +241,14 @@ class WebDriver implements WebDriverInterface {
         (new HttpExecutor($url ?? static::$url))->execute(new DeleteSessionCommand($sessionId));
     }
 
-    /** @deprecated use closeSessionById() */
-    public static function cloaseSessionById(string $sessionId, ?string $url = null): void
-    {
-        static::closeSessionById($sessionId, $url);
-    }
-
-    public static function getFirstSession(?string $url = null): ?self
-    {
-        /**
-         * @var Status $status
-         */
-        $executor = new HttpExecutor($url ?? static::$url);
-        $status = $executor->execute(new StatusCommand());
-
-        foreach ($status->nodes as $node) {
-            foreach ($node->slots as $slot) {
-                if (!$slot->session) continue;
-                return new self($executor, session: $slot->session);
-            }
-        }
-
-        return null;
-    }
-
     /**
-     * Summary of getSessions
-     * @param mixed $url
+     * Every open session of the grid, of any program: close only those you created
+     *
      * @return WebDriver[]
      */
     public static function getSessions(?string $url = null): array
     {
-        /**
-         * @var Status $status
-         */
+        /** @var Status $status */
         $executor = new HttpExecutor($url ?? static::$url);
         $status = $executor->execute(new StatusCommand());
 
@@ -287,14 +261,6 @@ class WebDriver implements WebDriverInterface {
         }
 
         return $sessions;
-    }
-
-    public static function closeAllSessions(?string $url = null): void
-    {
-        $sessions = self::getSessions($url);
-        foreach ($sessions as $session) {
-            $session->closeSession();
-        }        
     }
 
     public static function setHub(string $hub): void

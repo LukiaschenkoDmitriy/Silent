@@ -9,7 +9,7 @@ use Silent\Core\WebSocket\WebSocketProviderInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 interface WebDriverInterface extends HttpExecutorProviderInterface, WebDriverSessionInterface, CDPExecutorProviderInterface, WebSocketProviderInterface {
-    public function getCapabilitites(): ?Capabilities;
+    public function getCapabilities(): ?Capabilities;
     public function init(): WebDriverInterface;
     public function getEventDispatcher(): ?EventDispatcherInterface;
     public function setEventDispatcher(EventDispatcherInterface $dispatcher): void;
