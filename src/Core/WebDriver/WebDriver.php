@@ -6,8 +6,6 @@ use Silent\Core\Cdp\CdpSession;
 use Silent\Core\Command\CDP\CDPCommandInterface;
 use Silent\Core\Command\W3C\W3CCommandInterface;
 use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Capabilities\CapabilityMatch;
-use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
 use Silent\Core\DTO\Session\Session;
 use Silent\Core\HttpExecutor\HttpExecutorInterface;
 use Silent\Core\Session\SessionStore;
@@ -95,13 +93,8 @@ class WebDriver implements WebDriverInterface {
             return $this;
         }
 
-        if (!$this->capabilities->alwaysMatch) {
-            $this->capabilities->alwaysMatch = new CapabilityMatch();
-            $this->capabilities->alwaysMatch->chromeOptions = new ChromeOptions();
-        }
-
         if (isset($this->dispatcher)) {
-            $this->dispatcher->dispatch(new BeforeCreateSessionEvent($this->capabilities, $this->capabilities->alwaysMatch->chromeOptions));
+            $this->dispatcher->dispatch(new BeforeCreateSessionEvent($this->capabilities));
         }
 
         $session = $this->connection->open($this->capabilities);
@@ -191,7 +184,7 @@ class WebDriver implements WebDriverInterface {
 
     public static function createSessionWithMinimalCapabilities(?string $url = null): self
     {
-        return new self(static::connect($url), new Capabilities(new CapabilityMatch()));
+        return new self(static::connect($url), new Capabilities());
     }
 
     /** An open session of the hub by its id, or by a prefix that only one session has */

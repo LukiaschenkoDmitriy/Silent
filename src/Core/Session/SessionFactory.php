@@ -3,9 +3,6 @@
 namespace Silent\Core\Session;
 
 use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Capabilities\CapabilityMatch;
-use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
-use Silent\Core\DTO\Capabilities\Enum\BrowserName;
 use Silent\Core\Env\Env;
 use Silent\Core\EventDispatcher\SEventDispatcher;
 use Silent\Core\Module\ModuleInterface;
@@ -39,18 +36,13 @@ final class SessionFactory
     /** Chrome, with browserVersion from $browserVersion or SILENT_BROWSER_VERSION (picks the node) */
     public static function chromeCapabilities(?string $browserVersion = null): Capabilities
     {
-        $match = new CapabilityMatch(BrowserName::CHROME, new ChromeOptions());
-        $match->browserVersion = $browserVersion ?? Env::get(Env::BROWSER_VERSION);
-
-        return new Capabilities($match);
+        return Capabilities::chrome($browserVersion ?? Env::get(Env::BROWSER_VERSION));
     }
 
     /** @param iterable<ModuleInterface|class-string<ModuleInterface>> $modules */
     public function create(Capabilities $capabilities, iterable $modules = []): WebDriver
     {
         $dispatcher = $this->dispatcher ?? new SEventDispatcher();
-        $capabilities->alwaysMatch ??= new CapabilityMatch();
-        $options = $capabilities->alwaysMatch->chromeOptions ??= new ChromeOptions();
 
         foreach ($modules as $module) {
             if (is_string($module)) {
@@ -60,10 +52,10 @@ final class SessionFactory
                 $module = new $module();
                 $module->listeners($dispatcher);
             }
-            $module::capabilities($capabilities, $options);
+            $module::capabilities($capabilities);
         }
 
-        $dispatcher->dispatch(new BeforeCreateSessionEvent($capabilities, $options));
+        $dispatcher->dispatch(new BeforeCreateSessionEvent($capabilities));
 
         $connection = $this->hub instanceof WebDriverConnectionInterface ? $this->hub : WebDriver::connect($this->hub);
         $webdriver = (new WebDriver($connection, $capabilities))->init();

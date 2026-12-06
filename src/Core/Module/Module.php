@@ -5,7 +5,6 @@ namespace Silent\Core\Module;
 use Closure;
 use Silent\Core\Project;
 use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
 use Silent\Core\WebDriver\WebDriverInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -28,7 +27,7 @@ class Module implements ModuleInterface {
     }
     public function listeners(EventDispatcherInterface $dispatcher): void {}
     public function run(WebDriverInterface $webdriver, ContainerInterface $container): void {  }
-    public static function capabilities(Capabilities $capabilities, ChromeOptions $options): void { }
+    public static function capabilities(Capabilities $capabilities): void { }
     /** <project>/var/<name>: where the module keeps its files (default name: the module class, kebab-case) */
     public static function varDir(?string $name = null, bool $create = false): string
     {

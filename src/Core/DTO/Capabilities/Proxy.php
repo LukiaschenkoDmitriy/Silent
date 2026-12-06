@@ -15,5 +15,19 @@ final class Proxy {
         public ?int $socksVersion = null,
         public null|array|string $noProxy = null
     ) {}
-    
+
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        return array_filter([
+            'proxyType' => $this->proxyType?->value,
+            'proxyAutoconfigUrl' => $this->proxyAutoconfigUrl,
+            'httpProxy' => $this->httpProxy,
+            'sslProxy' => $this->sslProxy,
+            'ftpProxy' => $this->ftpProxy,
+            'socksProxy' => $this->socksProxy,
+            'socksVersion' => $this->socksVersion,
+            'noProxy' => $this->noProxy,
+        ], static fn (mixed $v): bool => $v !== null);
+    }
 }

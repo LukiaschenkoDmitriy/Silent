@@ -113,12 +113,12 @@ final class ModuleGenerator
             array_push(
                 $uses,
                 'Silent\Core\DTO\Capabilities\Capabilities',
-                'Silent\Core\DTO\Capabilities\Chrome\ChromeOptions',
             );
             $methods[] = <<<'PHP'
-                public static function capabilities(Capabilities $capabilities, ChromeOptions $options): void
+                public static function capabilities(Capabilities $capabilities): void
                 {
-                    // Adjust capabilities / Chrome options before the session is created
+                    // Adjust the capabilities before the session is created, e.g.
+                    // $capabilities->chromeOptions()->arg(ChromeSwitches::Lang, 'uk');
                 }
             PHP;
         }

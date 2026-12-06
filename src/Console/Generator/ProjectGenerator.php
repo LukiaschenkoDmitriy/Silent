@@ -180,7 +180,7 @@ final class ProjectGenerator
                 {
                     // Chrome, browserVersion from SILENT_BROWSER_VERSION
                     \$capabilities = parent::capabilities();
-                    // \$capabilities->alwaysMatch->chromeOptions->setSwitch(ChromeSwitches::..., [...]);
+                    // \$capabilities->chromeOptions()->arg(ChromeSwitches::WindowSize, '1920', '1080');
 
                     return \$capabilities;
                 }

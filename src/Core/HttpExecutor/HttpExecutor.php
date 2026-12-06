@@ -8,6 +8,7 @@ use Silent\Core\Command\W3C\W3CCommandInterface;
 use Silent\Core\HttpExecutor\Events\GetEncodersEvent;
 use Silent\Core\HttpExecutor\Events\GetNormalizersEvent;
 use Silent\Core\Normalizer\Actions\ActionsNormalizer;
+use Silent\Core\Normalizer\CapabilitiesNormalizer;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\PropertyInfo\Extractor\PhpDocExtractor;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
@@ -132,6 +133,7 @@ class HttpExecutor implements HttpExecutorInterface {
 
         $normalizers = [
             ...ActionsNormalizer::getActionsNormalizers(),
+            new CapabilitiesNormalizer(),
             new BackedEnumNormalizer(),
             new ArrayDenormalizer(),
             new ObjectNormalizer($factory, $nameConverter, null, $extractor)

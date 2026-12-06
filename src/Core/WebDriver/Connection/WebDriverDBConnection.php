@@ -2,7 +2,7 @@
 
 namespace Silent\Core\WebDriver\Connection;
 
-use Silent\Core\DTO\Session\Capabilities as SessionCapabilities;
+use Silent\Core\DTO\Session\SessionCapabilities;
 use Silent\Core\DTO\Session\Session;
 use Silent\Core\HttpExecutor\HttpExecutorInterface;
 use Silent\Core\Project;

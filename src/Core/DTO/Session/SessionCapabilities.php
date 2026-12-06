@@ -5,7 +5,8 @@ namespace Silent\Core\DTO\Session;
 use Silent\Core\DTO\Capabilities\Timeouts;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-final class Capabilities {
+/** Capabilities of an open session, as the driver (or the hub /status) tells them */
+final class SessionCapabilities {
     public function __construct(
         public ?bool $acceptInsecureCerts = null,
         public ?string $browserName = null,

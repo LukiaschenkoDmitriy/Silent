@@ -63,7 +63,7 @@ final class NodeInstallCommand extends Command
                   <info>bin/silent node:install -n --chrome=156 --browser=system --nodes=2</info>
 
                 Sessions reach these nodes when they ask for the node browserVersion (the milestone), e.g.
-                <comment>$match->browserVersion = '156';</comment> in Setup::capabilities().
+                <comment>$capabilities->browserVersion('156');</comment> in Setup::capabilities().
                 HELP);
     }
 

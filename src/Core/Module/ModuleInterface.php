@@ -3,7 +3,6 @@
 namespace Silent\Core\Module;
 
 use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
 use Silent\Core\WebDriver\WebDriverInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -16,7 +15,8 @@ interface ModuleInterface {
      * Static so a module can be described without building it (and its dependencies).
      */
     public static function getDescription(): string;
-    public static function capabilities(Capabilities $capabilities, ChromeOptions $options): void;
+    /** Adjusts the capabilities of a new session; Chrome options: $capabilities->chromeOptions() */
+    public static function capabilities(Capabilities $capabilities): void;
     /**
      * Summary of load
      * @return \Closure(ContainerBuilder, FileLocator): void;

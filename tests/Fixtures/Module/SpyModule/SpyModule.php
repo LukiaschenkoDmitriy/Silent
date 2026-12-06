@@ -3,7 +3,6 @@
 namespace Tests\Fixtures\Module\SpyModule;
 
 use Silent\Core\DTO\Capabilities\Capabilities;
-use Silent\Core\DTO\Capabilities\Chrome\ChromeOptions;
 use Silent\Core\DTO\Capabilities\Chrome\ChromeSwitches;
 use Silent\Core\Module\Module;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
@@ -27,9 +26,9 @@ final class SpyModule extends Module
         });
     }
 
-    public static function capabilities(Capabilities $capabilities, ChromeOptions $options): void
+    public static function capabilities(Capabilities $capabilities): void
     {
         self::$calls[] = 'capabilities';
-        $options->setSwitch(ChromeSwitches::WindowSize, ['900,700']);
+        $capabilities->chromeOptions()->arg(ChromeSwitches::WindowSize, '900', '700');
     }
 }
