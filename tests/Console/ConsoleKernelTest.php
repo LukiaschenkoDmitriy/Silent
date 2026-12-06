@@ -4,6 +4,7 @@ namespace Tests\Console;
 
 use PHPUnit\Framework\TestCase;
 use Silent\Console\ConsoleKernel;
+use Silent\Console\Module\ModuleFinder;
 use Silent\Console\Support\SetupFinder;
 use Silent\Core\Database\Database;
 use Silent\Core\Env\Env;
@@ -53,6 +54,19 @@ final class ConsoleKernelTest extends TestCase
         self::assertTrue($application->has('fixture:idle'));
         self::assertCount(1, $kernel->warnings());
         self::assertStringContainsString('Database unreachable', $kernel->warnings()[0]);
+    }
+
+    public function testOnlyModuleClassesAreLoaded(): void
+    {
+        // modules/Code/src/Kernel.php extends a class that does not exist: loading it would be fatal
+        $modules = (new ModuleFinder(self::PROJECT))->find();
+
+        self::assertSame(
+            ['FixtureModulesCode\CodeModule', 'FixtureModulesEnabled\EnabledModule', 'FixtureModulesIdle\IdleModule', 'FixtureModulesInstalled\InstalledModule'],
+            array_map(static fn ($m): string => $m->class, $modules),
+        );
+        self::assertSame([null, null, null, null], array_map(static fn ($m): ?string => $m->error, $modules));
+        self::assertFalse(class_exists('FixtureModulesCode\Kernel', false));
     }
 
     public function testCodeModulesOfEachSetup(): void

@@ -66,7 +66,16 @@ final class SessionFactory
         $webdriver = WebDriver::createSession($capabilities, $this->hub)->init();
         $webdriver->setEventDispatcher($dispatcher);
 
-        $dispatcher->dispatch(new AfterCreateSessionEvent($webdriver->getSession(), $webdriver));
+        try {
+            $dispatcher->dispatch(new AfterCreateSessionEvent($webdriver->getSession(), $webdriver));
+        } catch (\Throwable $e) {
+            // a module failed on the new session: close it, nobody else knows it is there
+            try {
+                $webdriver->closeSession();
+            } catch (\Throwable) {
+            }
+            throw $e;
+        }
 
         return $webdriver;
     }

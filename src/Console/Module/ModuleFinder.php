@@ -99,16 +99,21 @@ final class ModuleFinder
                 continue;
             }
 
+            // only files that look like a module are loaded: any other class of the module (a kernel
+            // whose parent is not installed yet, ...) could fail to load and take bin/silent down
             $class = PhpClass::nameInFile($file);
-            if ($class === null) {
+            if ($class === null || !$this->looksLikeModule($file)) {
                 continue;
             }
 
-            if (!class_exists($class)) {
-                // Only report it when the file really looks like a module, to keep plain classes out
-                if ($this->looksLikeModule($file)) {
-                    $modules[] = new ModuleInfo($class, $dir, $source, error: 'class is not autoloaded');
-                }
+            try {
+                $loaded = class_exists($class);
+            } catch (\Throwable $e) {
+                $modules[] = new ModuleInfo($class, $dir, $source, error: 'class does not load: ' . $e->getMessage());
+                continue;
+            }
+            if (!$loaded) {
+                $modules[] = new ModuleInfo($class, $dir, $source, error: 'class is not autoloaded');
                 continue;
             }
 
