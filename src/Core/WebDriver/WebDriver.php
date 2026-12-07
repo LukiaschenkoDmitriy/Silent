@@ -13,6 +13,7 @@ use Silent\Core\WebDriver\Connection\WebDriverConnection;
 use Silent\Core\WebDriver\Connection\WebDriverDBConnection;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
 use Silent\Core\WebDriver\Events\BeforeCreateSessionEvent;
+use Silent\Core\WebDriver\Events\SessionNotCreatedEvent;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -85,7 +86,14 @@ class WebDriver implements WebDriverInterface {
             $this->dispatcher->dispatch(new BeforeCreateSessionEvent($this->capabilities));
         }
 
-        $session = $this->connection->open($this->capabilities);
+        try {
+            $session = $this->connection->open($this->capabilities);
+        } catch (\Throwable $e) {
+            if (isset($this->dispatcher)) {
+                $this->dispatcher->dispatch(new SessionNotCreatedEvent($this->capabilities, $e));
+            }
+            throw $e;
+        }
 
         if (isset($this->dispatcher)) {
             $this->dispatcher->dispatch(new AfterCreateSessionEvent($session, $this));

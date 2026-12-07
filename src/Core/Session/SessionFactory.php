@@ -8,6 +8,7 @@ use Silent\Core\EventDispatcher\SEventDispatcher;
 use Silent\Core\Module\ModuleInterface;
 use Silent\Core\WebDriver\Events\AfterCreateSessionEvent;
 use Silent\Core\WebDriver\Events\BeforeCreateSessionEvent;
+use Silent\Core\WebDriver\Events\SessionNotCreatedEvent;
 use Silent\Core\WebDriver\WebDriver;
 use Silent\Core\WebDriver\WebDriverConnectionInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -57,8 +58,13 @@ final class SessionFactory
 
         $dispatcher->dispatch(new BeforeCreateSessionEvent($capabilities));
 
-        $connection = $this->hub instanceof WebDriverConnectionInterface ? $this->hub : WebDriver::connect($this->hub);
-        $webdriver = (new WebDriver($connection, $capabilities))->init();
+        try {
+            $connection = $this->hub instanceof WebDriverConnectionInterface ? $this->hub : WebDriver::connect($this->hub);
+            $webdriver = (new WebDriver($connection, $capabilities))->init();
+        } catch (\Throwable $e) {
+            $dispatcher->dispatch(new SessionNotCreatedEvent($capabilities, $e));
+            throw $e;
+        }
         $webdriver->setEventDispatcher($dispatcher);
 
         try {
@@ -69,6 +75,7 @@ final class SessionFactory
                 $webdriver->closeSession();
             } catch (\Throwable) {
             }
+            $dispatcher->dispatch(new SessionNotCreatedEvent($capabilities, $e));
             throw $e;
         }
 
