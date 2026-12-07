@@ -28,4 +28,11 @@ interface ModuleInterface {
     /** @return ?class-string the class of the params (Params\ParamsSchema), null: free-form */
     public static function paramsClass(): ?string;
     public function getParams(): mixed;
+    /**
+     * What the module can do in an open session when a client asks (Automation\Automation): any
+     * number of times, unlike run(), which runs once when the Setup creates the session.
+     *
+     * @return list<class-string<\Silent\Core\Automation\Automation>>
+     */
+    public static function automations(): array;
 }
