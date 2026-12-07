@@ -25,5 +25,7 @@ interface ModuleInterface {
     public function run(WebDriverInterface $webdriver, ContainerInterface $container): void;
     public function listeners(EventDispatcherInterface $dispatcher): void;
     public function setParams(mixed $params): void;
+    /** @return ?class-string the class of the params (Params\ParamsSchema), null: free-form */
+    public static function paramsClass(): ?string;
     public function getParams(): mixed;
 }

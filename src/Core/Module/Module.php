@@ -3,6 +3,7 @@
 namespace Silent\Core\Module;
 
 use Closure;
+use Silent\Core\Module\Params\ParamsMapper;
 use Silent\Core\Project;
 use Silent\Core\DTO\Capabilities\Capabilities;
 use Silent\Core\WebDriver\WebDriverInterface;
@@ -13,13 +14,41 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 class Module implements ModuleInterface {
     private mixed $params = null;
+    private ?object $typedParams = null;
     public function setParams(mixed $params): void
     {
         $this->params = $params;
+        $this->typedParams = null;
     }
+    /** The params as stored (Setup::modules(), the database): params() has them typed */
     public function getParams(): mixed
     {
         return $this->params;
+    }
+
+    /**
+     * The class of the params of the module (see Params\Param): its constructor says each param, its
+     * type and default; clients (the API, the CRM) build their forms from it. null: free-form params
+     */
+    public static function paramsClass(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * The params in their class (paramsClass()), the defaults of the class for those not given; null
+     * for a module without one. A child may narrow the return type: IsolatedDisplayParams
+     *
+     * @throws Params\InvalidParamsException
+     */
+    public function params(): ?object
+    {
+        $class = static::paramsClass();
+        if ($class === null) {
+            return null;
+        }
+
+        return $this->typedParams ??= ParamsMapper::map($class, $this->params);
     }
     public static function getDescription(): string
     {

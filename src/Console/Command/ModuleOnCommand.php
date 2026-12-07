@@ -2,6 +2,10 @@
 
 namespace Silent\Console\Command;
 
+use Silent\Core\Module\ModuleInterface;
+use Silent\Core\Module\ModuleStore;
+use Silent\Core\Module\Params\InvalidParamsException;
+use Silent\Core\Module\Params\ParamsMapper;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -45,7 +49,28 @@ final class ModuleOnCommand extends AbstractModuleCommand
             return Command::FAILURE;
         }
 
-        $row = $store->turn($setup, $class, true, $this->params($input), $position !== null ? (int) $position : null);
+        $params = $this->params($input);
+        $paramsClass = class_exists($class) && is_subclass_of($class, ModuleInterface::class) ? $class::paramsClass() : null;
+        if ($params !== ModuleStore::KEEP && $paramsClass !== null) {
+            try {
+                $unknown = ParamsMapper::unknown($paramsClass, $params);
+                // checked and in their types ("1280" a number): what the module gets
+                $params = ParamsMapper::normalize($paramsClass, $params);
+            } catch (InvalidParamsException $e) {
+                $io->error(array_merge(['Params that do not fit ' . self::short($class) . ' (bin/silent module:params ' . self::short($class) . '):'], array_map(
+                    static fn (string $path, string $message): string => ($path !== '' ? "$path: " : '') . $message,
+                    array_keys($e->errors),
+                    $e->errors,
+                )));
+
+                return Command::FAILURE;
+            }
+            if ($unknown !== []) {
+                $io->warning(sprintf('%s has no param %s: left out', self::short($class), implode(', ', $unknown)));
+            }
+        }
+
+        $row = $store->turn($setup, $class, true, $params, $position !== null ? (int) $position : null);
         if (!class_exists($class)) {
             $io->warning(sprintf('%s does not load (composer dump-autoload?): the Setup skips it until it does', $class));
         }
