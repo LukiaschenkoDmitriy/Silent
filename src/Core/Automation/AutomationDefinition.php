@@ -52,6 +52,18 @@ final class AutomationDefinition
         return $class === null ? null : ParamsSchema::describe($class);
     }
 
+    /**
+     * What a run gives to the steps after it (ResultSchema); [] when the result is not described
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function outputs(): array
+    {
+        $class = ($this->class)::resultClass();
+
+        return $class === null ? [] : ResultSchema::describe($class);
+    }
+
     public function create(): Automation
     {
         return new ($this->class)();

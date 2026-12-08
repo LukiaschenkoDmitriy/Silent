@@ -15,6 +15,11 @@ final class Greet extends Automation
         return GreetParams::class;
     }
 
+    public static function resultClass(): ?string
+    {
+        return GreetResult::class;
+    }
+
     public function params(): GreetParams
     {
         return parent::params();

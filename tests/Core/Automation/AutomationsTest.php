@@ -28,6 +28,19 @@ final class AutomationsTest extends TestCase
         self::assertNull($failing->paramsSchema());
     }
 
+    public function testOutputsFromTheResultClass(): void
+    {
+        $automations = Automations::of([AutomationModule::class]);
+        $outputs = $automations->get('fixture.greet')->outputs();
+
+        self::assertSame(['text', 'times', 'names', 'extra'], array_column($outputs, 'name'));
+        self::assertSame(['string', 'integer', 'list', 'object'], array_column($outputs, 'type'));
+        self::assertSame('What was said', $outputs[0]['description']);
+        self::assertSame('string', $outputs[2]['items']);
+        self::assertSame('names', $outputs[2]['path']);
+        self::assertSame([], $automations->get('automation-module.failing-step')->outputs());
+    }
+
     public function testRunReturnsTheResultAsJsonWithTheLogs(): void
     {
         $result = Automations::of([AutomationModule::class])->run('fixture.greet', self::createStub(WebDriverInterface::class), ['who' => 'Ann', 'times' => '2']);

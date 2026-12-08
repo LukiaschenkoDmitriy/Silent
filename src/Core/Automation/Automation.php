@@ -37,6 +37,17 @@ abstract class Automation
         return null;
     }
 
+    /**
+     * The class run() returns, when it always returns one: its public properties are the outputs a
+     * later step of a scenario can take as params (ResultSchema). Null: the result is not described.
+     *
+     * @return ?class-string
+     */
+    public static function resultClass(): ?string
+    {
+        return null;
+    }
+
     abstract public function run(WebDriverInterface $webdriver, AutomationContext $context): mixed;
 
     public function setParams(mixed $params): void
