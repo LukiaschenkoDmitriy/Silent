@@ -50,6 +50,30 @@ class Module implements ModuleInterface {
 
         return $this->typedParams ??= ParamsMapper::map($class, $this->params);
     }
+    /**
+     * The class of the settings of the module (see Params\Param): module-wide, kept in the database
+     * (ModuleSettings), unlike params, which each Setup gives. null: none
+     */
+    public static function settingsClass(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * The settings in their class (settingsClass()), the defaults for those not kept; null for a
+     * module without settings. A child may narrow the return type
+     */
+    public static function settings(): ?object
+    {
+        return ModuleSettings::of(static::class);
+    }
+
+    /** @return list<class-string<\Silent\Core\ModuleCollection\ModuleCollection>> none by default */
+    public static function collections(): array
+    {
+        return [];
+    }
+
     /** @return list<class-string<\Silent\Core\ModuleAction\ModuleAction>> none by default */
     public static function actions(): array
     {

@@ -35,4 +35,12 @@ interface ModuleInterface {
      * @return list<class-string<\Silent\Core\ModuleAction\ModuleAction>>
      */
     public static function actions(): array;
+    /** @return ?class-string the class of the module-wide settings (ModuleSettings), null: none */
+    public static function settingsClass(): ?string;
+    /**
+     * Lists of things the module keeps (its recordings, ...) that a client shows and acts on
+     *
+     * @return list<class-string<\Silent\Core\ModuleCollection\ModuleCollection>>
+     */
+    public static function collections(): array;
 }

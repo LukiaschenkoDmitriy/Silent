@@ -5,14 +5,16 @@ namespace Silent\Core\Module;
 use Doctrine\ORM\EntityManagerInterface;
 use Silent\Core\Database\Database;
 use Silent\Core\Database\Entity\InstalledModule;
+use Silent\Core\Database\Entity\ModuleSetting;
 use Silent\Core\Database\Entity\SetupModule;
 use Silent\Core\Project;
 
 /**
  * Modules of a project in the database: which are installed (module:install) and which are turned
- * on or off for a Setup (module:on, module:off), over the Setup::modules() of the code.
+ * on or off for a Setup (module:on, module:off), over the Setup::modules() of the code, and the
+ * settings of each (module:settings).
  */
-final class ModuleStore
+final class ModuleStore implements SettingsStore
 {
     /** turn(): keep the params stored before */
     public const KEEP = "\0keep";
@@ -53,16 +55,47 @@ final class ModuleStore
         return $module;
     }
 
-    /** Forgets the module: its installation and its state in every Setup */
+    /** Forgets the module: its installation, its settings and its state in every Setup */
     public function removeInstalled(string $class): void
     {
         foreach ($this->em->getRepository(SetupModule::class)->findBy(['project' => $this->project, 'module' => $class]) as $row) {
             $this->em->remove($row);
         }
+        if (($setting = $this->settingRow($class)) !== null) {
+            $this->em->remove($setting);
+        }
         if (($module = $this->findInstalled($class)) !== null) {
             $this->em->remove($module);
         }
         $this->em->flush();
+    }
+
+    public function settings(string $module): ?array
+    {
+        return $this->settingRow($module)?->settings;
+    }
+
+    public function saveSettings(string $module, ?array $settings): void
+    {
+        $row = $this->settingRow($module);
+        if ($settings === null) {
+            if ($row !== null) {
+                $this->em->remove($row);
+                $this->em->flush();
+            }
+
+            return;
+        }
+        $row ??= new ModuleSetting($this->project, $module);
+        $row->settings = $settings;
+        $row->updatedAt = new \DateTimeImmutable();
+        $this->em->persist($row);
+        $this->em->flush();
+    }
+
+    private function settingRow(string $module): ?ModuleSetting
+    {
+        return $this->em->getRepository(ModuleSetting::class)->findOneBy(['project' => $this->project, 'module' => $module]);
     }
 
     /** @return list<SetupModule> of one Setup, or of all when null */

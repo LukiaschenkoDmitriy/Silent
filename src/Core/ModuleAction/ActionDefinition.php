@@ -90,17 +90,17 @@ final class ActionDefinition
         return new ($this->class)();
     }
 
-    private static function short(string $class): string
+    public static function short(string $class): string
     {
         return substr((string) strrchr('\\' . $class, '\\'), 1);
     }
 
-    private static function kebab(string $name): string
+    public static function kebab(string $name): string
     {
         return strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', $name));
     }
 
-    private static function docSummary(string $class): string
+    public static function docSummary(string $class): string
     {
         $doc = (string) (new \ReflectionClass($class))->getDocComment();
         $doc = (string) preg_replace(['#^\s*/\*\*#', '#\*/\s*$#'], '', $doc);
