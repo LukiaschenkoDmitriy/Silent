@@ -24,5 +24,10 @@ final class AsAction
         public readonly ?string $description = null,
         /** Only on a session whose Setup has the module on (module:on): it needs what the module did */
         public readonly bool $needsModuleOn = false,
+        /**
+         * run() starts something that goes on in the background (a recording) until stop(): the
+         * action has status() and stop(); clients show a Stop while it runs
+         */
+        public readonly bool $stoppable = false,
     ) {}
 }

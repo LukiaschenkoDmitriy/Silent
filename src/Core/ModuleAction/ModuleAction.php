@@ -50,6 +50,31 @@ abstract class ModuleAction
 
     abstract public function run(WebDriverInterface $webdriver, ActionContext $context): mixed;
 
+    /**
+     * A stoppable action (AsAction::$stoppable): what it does in the session now, or how its last run
+     * there ended; null when it never ran there. Asked by another process than the one of run():
+     * keep the state outside (a file, the database).
+     */
+    public static function status(string $sessionId): ?ActionStatus
+    {
+        return null;
+    }
+
+    /**
+     * A stoppable action: stops what run() started in the session; what it returns is the result of
+     * the stop (as run() returns one)
+     */
+    public static function stop(string $sessionId, ActionContext $context): mixed
+    {
+        throw new \LogicException(static::class . ' cannot be stopped (AsAction stoppable)');
+    }
+
+    /** What the clients show of it (a frame, a badge, a Stop button, ...), null: nothing */
+    public static function ui(): ?Ui
+    {
+        return null;
+    }
+
     public function setParams(mixed $params): void
     {
         $this->params = $params;

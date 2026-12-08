@@ -17,6 +17,8 @@ final class ActionDefinition
         public readonly string $module,
         /** Runs only on a session whose Setup has the module on (AsAction::$needsModuleOn) */
         public readonly bool $needsModuleOn = false,
+        /** Goes on in the background until stop() (AsAction::$stoppable) */
+        public readonly bool $stoppable = false,
     ) {}
 
     /**
@@ -38,6 +40,7 @@ final class ActionDefinition
             class: $class,
             module: $module,
             needsModuleOn: $attribute?->needsModuleOn ?? false,
+            stoppable: $attribute?->stoppable ?? false,
         );
     }
 
@@ -65,6 +68,18 @@ final class ActionDefinition
         $class = ($this->class)::resultClass();
 
         return $class === null ? [] : ResultSchema::describe($class);
+    }
+
+    /** What it shows in the clients (ModuleAction::ui()), null: nothing */
+    public function ui(): ?Ui
+    {
+        return ($this->class)::ui();
+    }
+
+    /** What it does in the session now (stoppable ones): null when it never ran there */
+    public function status(string $sessionId): ?ActionStatus
+    {
+        return $this->stoppable ? ($this->class)::status($sessionId) : null;
     }
 
     public function create(): ModuleAction

@@ -105,4 +105,80 @@ final class ModuleActions
 
         return new ActionResult($definition->name, ActionResult::export($result), $context->logs(), intdiv(hrtime(true) - $started, 1_000_000));
     }
+
+    /**
+     * Stops a stoppable action in a session (ModuleAction::stop())
+     *
+     * @throws ActionFailedException stop() threw, or the action is not stoppable or not running there
+     */
+    public function stop(string|ActionDefinition $action, string $sessionId, ?ActionContext $context = null): ActionResult
+    {
+        $definition = is_string($action) ? $this->get($action) : $action;
+        $context ??= new ActionContext($sessionId);
+        $started = hrtime(true);
+        try {
+            if (!$definition->stoppable) {
+                throw new \LogicException(sprintf('%s cannot be stopped', $definition->name));
+            }
+            if (!($definition->status($sessionId)?->isRunning() ?? false)) {
+                throw new \RuntimeException(sprintf('%s does not run in session %s', $definition->name, $sessionId));
+            }
+            $result = ($definition->class)::stop($sessionId, $context);
+        } catch (\Throwable $e) {
+            throw new ActionFailedException($definition->name, $context->logs(), intdiv(hrtime(true) - $started, 1_000_000), $e);
+        }
+
+        return new ActionResult($definition->name, ActionResult::export($result), $context->logs(), intdiv(hrtime(true) - $started, 1_000_000));
+    }
+
+    /**
+     * The stoppable actions that run in a session now
+     *
+     * @return list<array{action: string, label: string, module: class-string, since: int, info: array<string, mixed>}>
+     */
+    public function running(string $sessionId): array
+    {
+        $running = [];
+        foreach ($this->all() as $definition) {
+            try {
+                $status = $definition->status($sessionId);
+            } catch (\Throwable) {
+                continue;
+            }
+            if ($status?->isRunning()) {
+                $running[] = ['action' => $definition->name, 'label' => $definition->label, 'module' => $definition->module, 'since' => $status->since, 'info' => $status->info];
+            }
+        }
+
+        return $running;
+    }
+
+    /**
+     * What the actions show for a session now (ModuleAction::ui(), Ui::render()); an action whose
+     * ui() or status() throws shows nothing
+     *
+     * @param ?list<string> $slots only these
+     * @return list<array<string, mixed>>
+     */
+    public function ui(string $sessionId, ?array $slots = null, ?int $now = null): array
+    {
+        $shown = [];
+        foreach ($this->all() as $definition) {
+            try {
+                $ui = $definition->ui();
+                if ($ui === null) {
+                    continue;
+                }
+                foreach ($ui->render($definition, $definition->status($sessionId), $now) as $element) {
+                    if ($slots === null || in_array($element['slot'], $slots, true)) {
+                        $shown[] = $element;
+                    }
+                }
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+
+        return $shown;
+    }
 }
