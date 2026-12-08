@@ -26,6 +26,9 @@ final class OperationDefinition
         if ($attribute->params !== null && !class_exists($attribute->params)) {
             throw new \InvalidArgumentException(sprintf('%s::%s(): no params class %s', $method->class, $method->name, $attribute->params));
         }
+        if ($attribute->icon !== null && !in_array($attribute->icon, \Silent\Core\ModuleAction\Ui::ICONS, true)) {
+            throw new \InvalidArgumentException(sprintf('%s::%s(): no icon "%s" (%s)', $method->class, $method->name, $attribute->icon, implode(', ', \Silent\Core\ModuleAction\Ui::ICONS)));
+        }
         $label = $attribute->label ?? ucfirst(ParamsSchema::words($method->name));
 
         return new self(

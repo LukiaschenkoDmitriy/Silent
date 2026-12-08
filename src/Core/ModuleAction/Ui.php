@@ -40,7 +40,7 @@ final class Ui
     public const LOCKS = ['control'];
     public const TONES = ['primary', 'danger', 'warning', 'success', 'info', 'gray'];
     public const WHEN = [ActionStatus::RUNNING, ActionStatus::FINISHED, ActionStatus::FAILED, 'always'];
-    public const ICONS = ['stop', 'record', 'play', 'pause', 'check', 'x', 'clock', 'eye', 'bolt', 'warning', 'info'];
+    public const ICONS = ['stop', 'record', 'play', 'pause', 'check', 'x', 'clock', 'eye', 'bolt', 'warning', 'info', 'pencil', 'copy', 'trash', 'plus', 'download', 'upload', 'refresh'];
     public const CALLS = ['stop'];
 
     /** @var list<array<string, mixed>> */
