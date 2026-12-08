@@ -26,6 +26,9 @@ final class AutomationsTest extends TestCase
         $failing = $automations->get('automation-module.failing-step');
         self::assertSame(['Failing step', 'Logs, then throws', FailingStep::class], [$failing->label, $failing->description, $failing->class]);
         self::assertNull($failing->paramsSchema());
+
+        self::assertTrue($greet->needsModuleOn);
+        self::assertFalse($failing->needsModuleOn);
     }
 
     public function testOutputsFromTheResultClass(): void

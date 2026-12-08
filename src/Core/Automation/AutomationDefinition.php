@@ -15,6 +15,8 @@ final class AutomationDefinition
         public readonly string $class,
         /** @var class-string the module that lists it */
         public readonly string $module,
+        /** Runs only on a session whose Setup has the module on (AsAutomation::$needsModuleOn) */
+        public readonly bool $needsModuleOn = false,
     ) {}
 
     /**
@@ -35,6 +37,7 @@ final class AutomationDefinition
             description: $attribute?->description ?? self::docSummary($class),
             class: $class,
             module: $module,
+            needsModuleOn: $attribute?->needsModuleOn ?? false,
         );
     }
 

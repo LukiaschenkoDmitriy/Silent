@@ -25,7 +25,7 @@ final class AutomationListCommand extends Command
 
         $rows = [];
         foreach ($automations->all() as $automation) {
-            $rows[] = [$automation->name, substr((string) strrchr('\\' . $automation->module, '\\'), 1), $automation->label . ($automation->description !== '' ? ": $automation->description" : '')];
+            $rows[] = [$automation->name, substr((string) strrchr('\\' . $automation->module, '\\'), 1), $automation->label . ($automation->description !== '' ? ": $automation->description" : '') . ($automation->needsModuleOn ? ' (needs the module on)' : '')];
         }
         foreach ($automations->errors() as $module => $error) {
             $io->warning("$module: $error");

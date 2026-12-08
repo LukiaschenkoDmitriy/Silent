@@ -9,6 +9,10 @@ namespace Silent\Core\Automation;
  *   final class PlayRecording extends Automation { ... }
  *
  * Without the attribute: name <module-kebab>.<class-kebab>, label from the class name.
+ *
+ * An automation runs on any open session of the project when its module is installed. needsModuleOn:
+ * it builds on what the module does as a session starts (its run(), its capabilities), so it runs only
+ * on a session whose Setup has the module on.
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final class AsAutomation
@@ -18,5 +22,7 @@ final class AsAutomation
         public readonly ?string $name = null,
         public readonly ?string $label = null,
         public readonly ?string $description = null,
+        /** Only on a session whose Setup has the module on (module:on): it needs what the module did */
+        public readonly bool $needsModuleOn = false,
     ) {}
 }

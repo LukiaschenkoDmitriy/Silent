@@ -7,7 +7,7 @@ use Silent\Core\Automation\Automation;
 use Silent\Core\Automation\AutomationContext;
 use Silent\Core\WebDriver\WebDriverInterface;
 
-#[AsAutomation('fixture.greet', label: 'Greet', description: 'Says hello')]
+#[AsAutomation('fixture.greet', label: 'Greet', description: 'Says hello', needsModuleOn: true)]
 final class Greet extends Automation
 {
     public static function paramsClass(): ?string
