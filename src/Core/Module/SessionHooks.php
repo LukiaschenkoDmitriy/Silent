@@ -4,7 +4,7 @@ namespace Silent\Core\Module;
 
 /**
  * Whether a module does anything when a session starts: run(), listeners(), capabilities() or load()
- * of its own. One without (only automations, commands) is installed and used, never turned on.
+ * of its own. One without (only actions, commands) is installed and used, never turned on.
  */
 final class SessionHooks
 {

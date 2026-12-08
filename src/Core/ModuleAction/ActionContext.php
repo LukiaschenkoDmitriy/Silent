@@ -1,16 +1,16 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
-/** What an automation tells about its run: log lines, returned with its result */
-final class AutomationContext
+/** What an action tells about its run: log lines, returned with its result */
+final class ActionContext
 {
     /** @var list<array{t: int, message: string}> */
     private array $logs = [];
     private readonly float $started;
 
     public function __construct(
-        /** The open session the automation runs on, when known */
+        /** The open session the action runs on, when known */
         public readonly ?string $sessionId = null,
         /** @var ?\Closure(string): void also told of each line as it comes (a console, ...) */
         private readonly ?\Closure $onLog = null,

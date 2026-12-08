@@ -52,7 +52,7 @@ final class ModuleOnCommand extends AbstractModuleCommand
         }
 
         if (class_exists($class) && !SessionHooks::of($class)) {
-            $io->error(sprintf('%s does nothing when a session starts (no run, listeners, capabilities or load): it is installed and used as it is, through its automations and commands, never turned on', self::short($class)));
+            $io->error(sprintf('%s does nothing when a session starts (no run, listeners, capabilities or load): it is installed and used as it is, through its actions and commands, never turned on', self::short($class)));
 
             return Command::FAILURE;
         }

@@ -29,10 +29,10 @@ interface ModuleInterface {
     public static function paramsClass(): ?string;
     public function getParams(): mixed;
     /**
-     * What the module can do in an open session when a client asks (Automation\Automation): any
+     * What the module can do in an open session when a client asks (ModuleAction\ModuleAction): any
      * number of times, unlike run(), which runs once when the Setup creates the session.
      *
-     * @return list<class-string<\Silent\Core\Automation\Automation>>
+     * @return list<class-string<\Silent\Core\ModuleAction\ModuleAction>>
      */
-    public static function automations(): array;
+    public static function actions(): array;
 }

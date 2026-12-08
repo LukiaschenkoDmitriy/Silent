@@ -1,34 +1,34 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
 use Silent\Core\Module\Params\ParamsSchema;
 
-/** An automation as clients see it: its name, what it does, its module and its params */
-final class AutomationDefinition
+/** An action as clients see it: its name, what it does, its module and its params */
+final class ActionDefinition
 {
     public function __construct(
         public readonly string $name,
         public readonly string $label,
         public readonly string $description,
-        /** @var class-string<Automation> */
+        /** @var class-string<ModuleAction> */
         public readonly string $class,
         /** @var class-string the module that lists it */
         public readonly string $module,
-        /** Runs only on a session whose Setup has the module on (AsAutomation::$needsModuleOn) */
+        /** Runs only on a session whose Setup has the module on (AsAction::$needsModuleOn) */
         public readonly bool $needsModuleOn = false,
     ) {}
 
     /**
-     * @param class-string<Automation> $class
+     * @param class-string<ModuleAction> $class
      * @param class-string $module
      */
     public static function of(string $class, string $module): self
     {
-        if (!is_subclass_of($class, Automation::class)) {
-            throw new \InvalidArgumentException(sprintf('%s::automations(): %s does not extend %s', $module, $class, Automation::class));
+        if (!is_subclass_of($class, ModuleAction::class)) {
+            throw new \InvalidArgumentException(sprintf('%s::actions(): %s does not extend %s', $module, $class, ModuleAction::class));
         }
-        $attribute = ((new \ReflectionClass($class))->getAttributes(AsAutomation::class)[0] ?? null)?->newInstance();
+        $attribute = ((new \ReflectionClass($class))->getAttributes(AsAction::class)[0] ?? null)?->newInstance();
         $short = self::short($class);
 
         return new self(
@@ -67,7 +67,7 @@ final class AutomationDefinition
         return $class === null ? [] : ResultSchema::describe($class);
     }
 
-    public function create(): Automation
+    public function create(): ModuleAction
     {
         return new ($this->class)();
     }

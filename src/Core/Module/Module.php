@@ -50,8 +50,8 @@ class Module implements ModuleInterface {
 
         return $this->typedParams ??= ParamsMapper::map($class, $this->params);
     }
-    /** @return list<class-string<\Silent\Core\Automation\Automation>> none by default */
-    public static function automations(): array
+    /** @return list<class-string<\Silent\Core\ModuleAction\ModuleAction>> none by default */
+    public static function actions(): array
     {
         return [];
     }

@@ -1,14 +1,14 @@
 <?php declare(strict_types=1);
 
-namespace Tests\Fixtures\Automation;
+namespace Tests\Fixtures\ModuleAction;
 
-use Silent\Core\Automation\AsAutomation;
-use Silent\Core\Automation\Automation;
-use Silent\Core\Automation\AutomationContext;
+use Silent\Core\ModuleAction\AsAction;
+use Silent\Core\ModuleAction\ModuleAction;
+use Silent\Core\ModuleAction\ActionContext;
 use Silent\Core\WebDriver\WebDriverInterface;
 
-#[AsAutomation('fixture.greet', label: 'Greet', description: 'Says hello', needsModuleOn: true)]
-final class Greet extends Automation
+#[AsAction('fixture.greet', label: 'Greet', description: 'Says hello', needsModuleOn: true)]
+final class Greet extends ModuleAction
 {
     public static function paramsClass(): ?string
     {
@@ -25,7 +25,7 @@ final class Greet extends Automation
         return parent::params();
     }
 
-    public function run(WebDriverInterface $webdriver, AutomationContext $context): mixed
+    public function run(WebDriverInterface $webdriver, ActionContext $context): mixed
     {
         $context->log('greeting');
 

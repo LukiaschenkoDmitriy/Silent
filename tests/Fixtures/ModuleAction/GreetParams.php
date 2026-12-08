@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace Tests\Fixtures\Automation;
+namespace Tests\Fixtures\ModuleAction;
 
 use Silent\Core\Module\Params\Param;
 

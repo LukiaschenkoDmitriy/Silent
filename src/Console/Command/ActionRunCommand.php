@@ -3,8 +3,8 @@
 namespace Silent\Console\Command;
 
 use Silent\Console\Module\ModuleFinder;
-use Silent\Core\Automation\AutomationContext;
-use Silent\Core\Automation\AutomationFailedException;
+use Silent\Core\ModuleAction\ActionContext;
+use Silent\Core\ModuleAction\ActionFailedException;
 use Silent\Core\Env\Env;
 use Silent\Core\Module\Params\InvalidParamsException;
 use Silent\Core\Module\Params\ParamsSchema;
@@ -17,8 +17,8 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'automation:run', description: 'Run an automation of a module on an open session of the grid')]
-final class AutomationRunCommand extends Command
+#[AsCommand(name: 'action:run', description: 'Run an action of a module on an open session of the grid')]
+final class ActionRunCommand extends Command
 {
     public function __construct(private readonly ModuleFinder $finder)
     {
@@ -28,22 +28,22 @@ final class AutomationRunCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('automation', InputArgument::REQUIRED, 'Its name (bin/silent automation:list)')
+            ->addArgument('action', InputArgument::REQUIRED, 'Its name (bin/silent action:list)')
             ->addOption('session', 's', InputOption::VALUE_REQUIRED, 'Id of the open session (or its start); the only one of the grid when omitted')
             ->addOption('hub', null, InputOption::VALUE_REQUIRED, 'Grid url (default: ' . Env::HUB . ', http://localhost:4444)')
             ->addOption('params', null, InputOption::VALUE_REQUIRED, 'Params as JSON')
             ->addOption('param', 'p', InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'One param: key=value (value as JSON when it parses)')
             ->addOption('help-params', null, InputOption::VALUE_NONE, 'Print the params it takes, run nothing')
             ->setHelp(<<<'HELP'
-                  <info>bin/silent automation:run action-replay.play -s 8455c9 -p recording=login</info>
+                  <info>bin/silent action:run action-replay.play -s 8455c9 -p recording=login</info>
                 HELP);
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $automations = AutomationListCommand::automations($this->finder);
-        $definition = $automations->get((string) $input->getArgument('automation'));
+        $actions = ActionListCommand::actions($this->finder);
+        $definition = $actions->get((string) $input->getArgument('action'));
 
         if ($input->getOption('help-params')) {
             $class = $definition->paramsClass();
@@ -72,17 +72,17 @@ final class AutomationRunCommand extends Command
         }
         $session = $found[0];
 
-        $context = new AutomationContext($session->id(), static fn (string $line) => $io->text("  $line"));
+        $context = new ActionContext($session->id(), static fn (string $line) => $io->text("  $line"));
         $io->text(sprintf('<info>%s</info> on session %s', $definition->name, $session->id()));
         try {
-            $result = $automations->run($definition, new WebDriver($connection->withSession($session->session)), self::params($input), $context);
+            $result = $actions->run($definition, new WebDriver($connection->withSession($session->session)), self::params($input), $context);
         } catch (InvalidParamsException $e) {
             foreach ($e->errors as $path => $error) {
                 $io->text(sprintf('  <error>%s</error> %s', $path === '' ? '(params)' : $path, $error));
             }
 
             return Command::INVALID;
-        } catch (AutomationFailedException $e) {
+        } catch (ActionFailedException $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;

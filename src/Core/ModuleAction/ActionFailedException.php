@@ -1,9 +1,9 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
-/** run() of an automation threw: the message of what it threw, with the lines it logged until then */
-final class AutomationFailedException extends \RuntimeException
+/** run() of an action threw: the message of what it threw, with the lines it logged until then */
+final class ActionFailedException extends \RuntimeException
 {
     /** @param list<array{t: int, message: string}> $logs */
     public function __construct(

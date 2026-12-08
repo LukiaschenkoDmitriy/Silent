@@ -1,12 +1,12 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
 use Silent\Core\Module\Params\ParamsSchema;
 
 /**
  * What a run gives to the steps after it: the public properties of the class it returns
- * (Automation::resultClass()), each an output a later step can take as a param.
+ * (ModuleAction::resultClass()), each an output a later step can take as a param.
  *
  *   final class ReplayResult { public function __construct(
  *       /** Events replayed *\/ public readonly int $events,

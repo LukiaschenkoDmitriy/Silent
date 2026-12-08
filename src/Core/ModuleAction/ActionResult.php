@@ -1,9 +1,9 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
-/** How a run of an automation went */
-final class AutomationResult
+/** How a run of an action went */
+final class ActionResult
 {
     public function __construct(
         public readonly string $name,

@@ -1,21 +1,21 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
 /**
- * Names an Automation for the clients that list and run them (API, CRM, automation:run).
+ * Names a ModuleAction for the clients that list and run them (API, CRM, action:run).
  *
- *   #[AsAutomation('action-replay.play', label: 'Replay a recording', description: 'Plays a recording in the session')]
- *   final class PlayRecording extends Automation { ... }
+ *   #[AsAction('action-replay.play', label: 'Replay a recording', description: 'Plays a recording in the session')]
+ *   final class PlayRecording extends ModuleAction { ... }
  *
  * Without the attribute: name <module-kebab>.<class-kebab>, label from the class name.
  *
- * An automation runs on any open session of the project when its module is installed. needsModuleOn:
+ * An action runs on any open session of the project when its module is installed. needsModuleOn:
  * it builds on what the module does as a session starts (its run(), its capabilities), so it runs only
  * on a session whose Setup has the module on.
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
-final class AsAutomation
+final class AsAction
 {
     public function __construct(
         /** Unique in the project, e.g. module.what: the name clients run it by */

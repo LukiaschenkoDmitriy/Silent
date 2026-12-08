@@ -4,15 +4,15 @@ namespace Tests\Core\Module;
 
 use PHPUnit\Framework\TestCase;
 use Silent\Core\Module\SessionHooks;
-use Tests\Fixtures\Automation\AutomationModule;
+use Tests\Fixtures\ModuleAction\ActionModule;
 use Tests\Fixtures\Module\SpyModule\SpyModule;
 
 final class SessionHooksTest extends TestCase
 {
-    public function testAModuleWithOnlyAutomationsHasNone(): void
+    public function testAModuleWithOnlyActionsHasNone(): void
     {
-        self::assertFalse(SessionHooks::of(AutomationModule::class));
-        self::assertSame([], SessionHooks::list(AutomationModule::class));
+        self::assertFalse(SessionHooks::of(ActionModule::class));
+        self::assertSame([], SessionHooks::list(ActionModule::class));
     }
 
     public function testHooksOfItsOwn(): void

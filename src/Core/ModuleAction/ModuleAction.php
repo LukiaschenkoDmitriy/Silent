@@ -1,23 +1,23 @@
 <?php declare(strict_types=1);
 
-namespace Silent\Core\Automation;
+namespace Silent\Core\ModuleAction;
 
 use Silent\Core\Module\Params\ParamsMapper;
 use Silent\Core\WebDriver\WebDriverInterface;
 
 /**
  * Something a module can do in a session that is already open, when a client asks for it: a step of
- * a scenario of the CRM, POST /api/sessions/{id}/automations/{name}, bin/silent automation:run.
- * Unlike Module::run(), which runs once when the Setup creates the session, an automation runs any
- * number of times, on any session, and a module may have several (Module::automations()).
+ * a scenario of the CRM, POST /api/sessions/{id}/module-actions/{name}, bin/silent action:run.
+ * Unlike Module::run(), which runs once when the Setup creates the session, an action runs any
+ * number of times, on any session, and a module may have several (Module::actions()).
  *
- *   #[AsAutomation('action-replay.play', label: 'Replay a recording')]
- *   final class PlayRecording extends Automation
+ *   #[AsAction('action-replay.play', label: 'Replay a recording')]
+ *   final class PlayRecording extends ModuleAction
  *   {
  *       public static function paramsClass(): ?string { return PlayParams::class; }
  *       public function params(): PlayParams { return parent::params(); }
  *
- *       public function run(WebDriverInterface $webdriver, AutomationContext $context): mixed
+ *       public function run(WebDriverInterface $webdriver, ActionContext $context): mixed
  *       {
  *           $context->log('playing ' . $this->params()->recording);
  *           return ...; // what the step returns: scalars, arrays, objects with public properties
@@ -26,7 +26,7 @@ use Silent\Core\WebDriver\WebDriverInterface;
  *
  * Params are typed as those of modules (Module\Params\Param): the client builds a form from them.
  */
-abstract class Automation
+abstract class ModuleAction
 {
     private mixed $params = null;
     private ?object $typed = null;
@@ -48,7 +48,7 @@ abstract class Automation
         return null;
     }
 
-    abstract public function run(WebDriverInterface $webdriver, AutomationContext $context): mixed;
+    abstract public function run(WebDriverInterface $webdriver, ActionContext $context): mixed;
 
     public function setParams(mixed $params): void
     {
