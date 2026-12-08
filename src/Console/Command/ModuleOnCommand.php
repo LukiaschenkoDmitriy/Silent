@@ -4,6 +4,7 @@ namespace Silent\Console\Command;
 
 use Silent\Core\Module\ModuleInterface;
 use Silent\Core\Module\ModuleStore;
+use Silent\Core\Module\SessionHooks;
 use Silent\Core\Module\Params\InvalidParamsException;
 use Silent\Core\Module\Params\ParamsMapper;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -29,7 +30,8 @@ final class ModuleOnCommand extends AbstractModuleCommand
                   <info>bin/silent module:on HideWindow -p display=:3 -p required=true</info>
                   <info>bin/silent module:on ActionReplay --params '{"recording":"login"}' --setup 'App\LoginSetup'</info>
 
-                Only an installed module (module:install) can be turned on, also one Setup::modules() lists.
+                Only an installed module (module:install) can be turned on, also one Setup::modules() lists,
+                and only one that does something when a session starts (run, listeners, capabilities, load).
                 Params given here replace those of Setup::modules() for the module; without any, those
                 stored before (or of the code) stay.
                 HELP);
@@ -45,6 +47,12 @@ final class ModuleOnCommand extends AbstractModuleCommand
 
         if ($store->findInstalled($class) === null) {
             $io->error(sprintf('%s is not installed: bin/silent module:install %s --on (or module:install, then module:on)', self::short($class), self::short($class)));
+
+            return Command::FAILURE;
+        }
+
+        if (class_exists($class) && !SessionHooks::of($class)) {
+            $io->error(sprintf('%s does nothing when a session starts (no run, listeners, capabilities or load): it is installed and used as it is, through its automations and commands, never turned on', self::short($class)));
 
             return Command::FAILURE;
         }
