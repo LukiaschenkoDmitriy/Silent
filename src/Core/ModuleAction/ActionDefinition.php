@@ -19,6 +19,8 @@ final class ActionDefinition
         public readonly bool $needsModuleOn = false,
         /** Goes on in the background until stop() (AsAction::$stoppable) */
         public readonly bool $stoppable = false,
+        /** Ends by itself: clients wait for status() to end (AsAction::$awaitable) */
+        public readonly bool $awaitable = false,
     ) {}
 
     /**
@@ -40,7 +42,8 @@ final class ActionDefinition
             class: $class,
             module: $module,
             needsModuleOn: $attribute?->needsModuleOn ?? false,
-            stoppable: $attribute?->stoppable ?? false,
+            stoppable: ($attribute?->stoppable ?? false) || ($attribute?->awaitable ?? false),
+            awaitable: $attribute?->awaitable ?? false,
         );
     }
 

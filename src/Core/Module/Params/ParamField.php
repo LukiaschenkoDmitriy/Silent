@@ -46,7 +46,28 @@ final class ParamField
         public readonly ?array $fields = null,
         /** The PHP class of an enum or an object: not in toArray(), clients know them by type */
         public readonly ?string $class = null,
+        /** @var ?array{0: class-string, 1: string} where the choices come from (Param::$choices) */
+        public readonly ?array $choicesFrom = null,
     ) {}
+
+    /** @return ?array<string|int, string> the values to pick from: an enum's, or Param::$choices asked now */
+    public function options(): ?array
+    {
+        if ($this->options !== null || $this->choicesFrom === null) {
+            return $this->options;
+        }
+        try {
+            $choices = ($this->choicesFrom[0])::{$this->choicesFrom[1]}();
+        } catch (\Throwable) {
+            return [];
+        }
+        $options = [];
+        foreach (is_iterable($choices) ? $choices : [] as $value => $label) {
+            $options[is_int($value) && is_string($label) ? $label : $value] = (string) $label;
+        }
+
+        return $options;
+    }
 
     /** @return array<string, mixed> as JSON describes it: the keys without a value left out */
     public function toArray(): array
@@ -61,7 +82,7 @@ final class ParamField
             'nullable' => $this->nullable,
             'description' => $this->description,
             'placeholder' => $this->placeholder,
-            'options' => $this->options,
+            'options' => $this->options(),
             'default' => $this->default,
             'hasDefault' => $this->hasDefault,
             'min' => $this->min,

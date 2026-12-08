@@ -88,4 +88,23 @@ final class StoppableActionsTest extends TestCase
             }
         }
     }
+
+    public function testAwaitAndLock(): void
+    {
+        $actions = ModuleActions::of([StoppableModule::class]);
+        $actions->run('fixture.ticker', $this->createStub(WebDriverInterface::class), null, new ActionContext('s1'));
+        $ticks = 0;
+        $status = $actions->await('fixture.ticker', 's1', 5, function () use (&$ticks): void {
+            if (++$ticks === 2) {
+                Ticker::$states['s1'] = \Silent\Core\ModuleAction\ActionStatus::finished(1000, 1003, ['ticks' => 3]);
+            }
+        }, 1);
+        self::assertSame('finished', $status?->state);
+        self::assertSame(['ticks' => 3], $status->result);
+
+        $ui = Ui::make()->lock('control', 'A replay runs')->elements();
+        self::assertSame(['lock', 'control', 'A replay runs'], [$ui[0]['type'], $ui[0]['target'], $ui[0]['text']]);
+        $this->expectException(\InvalidArgumentException::class);
+        Ui::make()->lock('keyboard');
+    }
 }

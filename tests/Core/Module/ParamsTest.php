@@ -15,6 +15,17 @@ use Tests\Fixtures\Params\Size;
 
 final class ParamsTest extends TestCase
 {
+    public function testChoicesAreAskedEachTime(): void
+    {
+        $describe = static fn (): array => ParamsSchema::describe(\Tests\Fixtures\Params\ChoiceParams::class)[0];
+        self::assertSame(['a' => 'A', 'b' => 'B'], $describe()['options']);
+        self::assertSame('string', $describe()['type']);
+
+        \Tests\Fixtures\Params\ChoiceParams::$names = ['c'];
+        self::assertSame(['c' => 'C'], $describe()['options']);
+        self::assertSame('zz', ParamsMapper::map(\Tests\Fixtures\Params\ChoiceParams::class, ['name' => 'zz'])->name);
+    }
+
     public function testSchemaFromTheConstructor(): void
     {
         $fields = [];

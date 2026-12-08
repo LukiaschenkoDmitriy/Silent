@@ -68,7 +68,18 @@ final class ParamsSchema
             items: $kind['items'] ?? null,
             fields: $kind['fields'] ?? null,
             class: $kind['class'] ?? null,
+            choicesFrom: $attribute->choices !== null ? self::choices($class, $name, $attribute->choices) : null,
         );
+    }
+
+    /** @return array{0: class-string, 1: string} */
+    private static function choices(string $class, string $name, string $method): array
+    {
+        if (!method_exists($class, $method) || !(new \ReflectionMethod($class, $method))->isStatic()) {
+            throw new \LogicException(sprintf('%s::$%s: choices "%s" is not a static method of %s', $class, $name, $method, $class));
+        }
+
+        return [$class, $method];
     }
 
     /** @return ?class-string the enum or params class of a field */

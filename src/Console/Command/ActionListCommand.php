@@ -25,7 +25,7 @@ final class ActionListCommand extends Command
 
         $rows = [];
         foreach ($actions->all() as $action) {
-            $rows[] = [$action->name, substr((string) strrchr('\\' . $action->module, '\\'), 1), $action->label . ($action->description !== '' ? ": $action->description" : '') . ($action->needsModuleOn ? ' (needs the module on)' : '') . ($action->stoppable ? ' (stoppable: action:stop)' : '')];
+            $rows[] = [$action->name, substr((string) strrchr('\\' . $action->module, '\\'), 1), $action->label . ($action->description !== '' ? ": $action->description" : '') . ($action->needsModuleOn ? ' (needs the module on)' : '') . ($action->awaitable ? ' (runs in the background until it ends; action:stop)' : ($action->stoppable ? ' (stoppable: action:stop)' : ''))];
         }
         foreach ($actions->errors() as $module => $error) {
             $io->warning("$module: $error");

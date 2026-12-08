@@ -132,6 +132,31 @@ final class ModuleActions
     }
 
     /**
+     * Waits until an action no longer runs in a session (an awaitable one after run()): how it ended
+     *
+     * @param ?\Closure(ActionStatus): void $tick told of each status while it runs
+     * @throws \RuntimeException it still runs after $timeout seconds (0: no limit)
+     */
+    public function await(string|ActionDefinition $action, string $sessionId, float $timeout = 0, ?\Closure $tick = null, int $pollMs = 250): ?ActionStatus
+    {
+        $definition = is_string($action) ? $this->get($action) : $action;
+        $until = $timeout > 0 ? microtime(true) + $timeout : null;
+        while (true) {
+            $status = $definition->status($sessionId);
+            if ($status === null || !$status->isRunning()) {
+                return $status;
+            }
+            if ($tick !== null) {
+                $tick($status);
+            }
+            if ($until !== null && microtime(true) >= $until) {
+                throw new \RuntimeException(sprintf('%s still runs after %ds', $definition->name, (int) $timeout));
+            }
+            usleep($pollMs * 1000);
+        }
+    }
+
+    /**
      * The stoppable actions that run in a session now
      *
      * @return list<array{action: string, label: string, module: class-string, since: int, info: array<string, mixed>}>

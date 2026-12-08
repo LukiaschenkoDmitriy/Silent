@@ -20,7 +20,8 @@ namespace Silent\Core\ModuleAction;
  *                 title of the session), sessions.list (the row of the session), step.form (under
  *                 the form that runs steps)
  * Types (what):   frame (a border around the slot: session.viewer only), badge, button (calls the
- *                 action: stop), notice (a line of text), progress (value of max)
+ *                 action: stop), notice (a line of text), progress (value of max), lock (holds back
+ *                 something of the client while it shows: control, the user's mouse and keys)
  * Tones:          primary, danger, warning, success, info, gray
  * When:           running, finished, failed (for: seconds after it ended), always
  * Texts:          {info.<key>}, {result.<key>}, {error}, {label}: filled in by render();
@@ -34,7 +35,9 @@ final class Ui
     public const STEP_FORM = 'step.form';
 
     public const SLOTS = [self::VIEWER, self::HEADER, self::LIST, self::STEP_FORM];
-    public const TYPES = ['frame', 'badge', 'button', 'notice', 'progress'];
+    public const TYPES = ['frame', 'badge', 'button', 'notice', 'progress', 'lock'];
+    /** What a lock holds back in the client: the hands of the user in the browser (the live view's control) */
+    public const LOCKS = ['control'];
     public const TONES = ['primary', 'danger', 'warning', 'success', 'info', 'gray'];
     public const WHEN = [ActionStatus::RUNNING, ActionStatus::FINISHED, ActionStatus::FAILED, 'always'];
     public const ICONS = ['stop', 'record', 'play', 'pause', 'check', 'x', 'clock', 'eye', 'bolt', 'warning', 'info'];
@@ -75,6 +78,16 @@ final class Ui
     public function notice(string $slot, string $text, string $tone = 'info', string $when = ActionStatus::FINISHED, ?int $for = 10, ?string $icon = null): self
     {
         return $this->add(['type' => 'notice', 'slot' => $slot, 'text' => $text, 'tone' => $tone, 'icon' => $icon, 'when' => $when, 'for' => $for]);
+    }
+
+    /** Holds back something of the client (LOCKS) while it shows: the user's own input while a replay runs */
+    public function lock(string $what = 'control', string $reason = '', string $when = ActionStatus::RUNNING): self
+    {
+        if (!in_array($what, self::LOCKS, true)) {
+            throw new \InvalidArgumentException(sprintf('Ui lock: one of %s, not "%s"', implode(', ', self::LOCKS), $what));
+        }
+
+        return $this->add(['type' => 'lock', 'slot' => self::VIEWER, 'target' => $what, 'text' => $reason, 'tone' => 'gray', 'when' => $when]);
     }
 
     /** $value and $max: numbers or texts like "{info.done}" */

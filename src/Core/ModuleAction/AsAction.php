@@ -29,5 +29,11 @@ final class AsAction
          * action has status() and stop(); clients show a Stop while it runs
          */
         public readonly bool $stoppable = false,
+        /**
+         * A stoppable action that ends by itself (a replay): run() starts it and returns, a client that
+         * needs it done (a scenario, action:run) waits until status() is no longer running; the result
+         * of the step is then that of status() (resultClass() describes it)
+         */
+        public readonly bool $awaitable = false,
     ) {}
 }

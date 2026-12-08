@@ -88,6 +88,17 @@ final class ActionRunCommand extends Command
             return Command::FAILURE;
         }
 
+        if ($definition->awaitable) {
+            // it goes on in the background: its end is the result (Ctrl+C leaves it running: action:stop)
+            $io->text('  started; waiting for it to end (stop it with bin/silent action:stop ' . $definition->name . ')');
+            $status = $actions->await($definition, $session->id());
+            if ($status?->state === \Silent\Core\ModuleAction\ActionStatus::FAILED) {
+                $io->error($definition->name . ': ' . $status->error);
+
+                return Command::FAILURE;
+            }
+            $result = new \Silent\Core\ModuleAction\ActionResult($definition->name, \Silent\Core\ModuleAction\ActionResult::export($status?->result), $result->logs, ($status?->endedAt ?? time()) * 1000 - $status?->since * 1000);
+        }
         $io->success(sprintf('%s in %d ms', $definition->name, $result->durationMs));
         if ($result->result !== null) {
             $io->text((string) json_encode($result->result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));

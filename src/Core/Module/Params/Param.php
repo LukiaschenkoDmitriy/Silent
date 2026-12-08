@@ -28,5 +28,11 @@ final class Param
         public readonly ?string $items = null,
         /** A string of several lines (a script, a list of lines) */
         public readonly bool $multiline = false,
+        /**
+         * A public static method of the params class that gives the values to pick from, value => label
+         * (the recordings there are now): asked each time the params are described, so a client shows
+         * a list; the value is not limited to them
+         */
+        public readonly ?string $choices = null,
     ) {}
 }
