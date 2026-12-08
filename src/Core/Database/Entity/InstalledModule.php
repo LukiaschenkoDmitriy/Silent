@@ -13,6 +13,8 @@ class InstalledModule
     public const SOURCE_COMPOSER = 'composer';
     public const SOURCE_LOCAL = 'local';
     public const SOURCE_GIT = 'git';
+    /** A zip archive (a file, or an https URL to one), unpacked into modules/ */
+    public const SOURCE_ZIP = 'zip';
 
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     public private(set) ?int $id = null;

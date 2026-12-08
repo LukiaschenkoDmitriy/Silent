@@ -14,7 +14,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
-#[AsCommand(name: 'module:install', description: 'Install a module (composer package, git URL or modules/ directory) and register it')]
+#[AsCommand(name: 'module:install', description: 'Install a module (composer package, git URL, zip archive or modules/ directory) and register it')]
 final class ModuleInstallCommand extends AbstractModuleCommand
 {
     public function __construct(
@@ -29,8 +29,8 @@ final class ModuleInstallCommand extends AbstractModuleCommand
     protected function configure(): void
     {
         $this
-            ->addArgument('source', InputArgument::REQUIRED, 'vendor/package[:version], a git URL, or a module in modules/')
-            ->addOption('name', null, InputOption::VALUE_REQUIRED, 'git: directory name in modules/ (default: from the repository name)')
+            ->addArgument('source', InputArgument::REQUIRED, 'vendor/package[:version], a git URL, a .zip (file or https URL), or a module in modules/')
+            ->addOption('name', null, InputOption::VALUE_REQUIRED, 'git, zip: directory name in modules/ (default: from the repository, composer.json or archive name)')
             ->addOption('on', null, InputOption::VALUE_NONE, 'Turn the module on for the Setup (module:on)')
             ->addSetupOption()
             ->addParamsOptions()
@@ -38,6 +38,8 @@ final class ModuleInstallCommand extends AbstractModuleCommand
                   <info>bin/silent module:install acme/silent-proxy</info>             composer require, then registered
                   <info>bin/silent module:install acme/silent-proxy:^2.0 --on</info>   and on for the Setup
                   <info>bin/silent module:install https://github.com/acme/proxy-module.git</info>   cloned into modules/ProxyModule
+                  <info>bin/silent module:install ~/Downloads/proxy-module.zip</info>   unpacked into modules/ProxyModule
+                  <info>bin/silent module:install https://github.com/acme/proxy-module/archive/refs/heads/main.zip</info>   downloaded, then the same
                   <info>bin/silent module:install HideWindow --on -p display=:2</info>  a module already in modules/
 
                 The module's config/services.php (its commands, services) is loaded by bin/silent and by the Setup.

@@ -13,11 +13,16 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *   vendor/package[:version]   composer require (a package of type silent-module)
  *   https://... / git@...      git clone into modules/<Name>, its composer.json merged into the project
  *   Name or modules/Name       a module already in modules/ (module:create, copied in)
+ *   path/module.zip            a zip archive unpacked into modules/<Name>, then as a module of modules/
+ *   https://.../x.zip          the same, downloaded (a GitHub "Download ZIP" link: archive/refs/heads/main.zip)
  *
  * Commands and services of the module (config/services.php) are found by bin/silent from then on.
  */
 final class ModuleInstaller
 {
+    /** The most a zip archive may hold once unpacked */
+    public const ZIP_MAX_BYTES = 200 * 1024 * 1024;
+
     public function __construct(
         private readonly ModuleFinder $finder,
         #[Autowire(param: 'silent.project_dir')]
@@ -27,6 +32,7 @@ final class ModuleInstaller
     public static function sourceOf(string $source, string $projectDir): ?string
     {
         return match (true) {
+            self::isZip($source) => InstalledModule::SOURCE_ZIP,
             (bool) preg_match('#^(https?://|ssh://|git://|git@)#', $source) || str_ends_with($source, '.git') => InstalledModule::SOURCE_GIT,
             self::localDir($source, $projectDir) !== null => InstalledModule::SOURCE_LOCAL,
             (bool) preg_match('#^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*(:.+)?$#', $source) => InstalledModule::SOURCE_COMPOSER,
@@ -37,11 +43,12 @@ final class ModuleInstaller
     public function install(string $source, ?string $name = null, ?OutputInterface $output = null): InstallResult
     {
         return match (self::sourceOf($source, $this->projectDir)) {
+            InstalledModule::SOURCE_ZIP => $this->fromZip($source, $name, $output),
             InstalledModule::SOURCE_GIT => $this->fromGit($source, $name, $output),
             InstalledModule::SOURCE_LOCAL => $this->fromDir((string) self::localDir($source, $this->projectDir), InstalledModule::SOURCE_LOCAL, null, null, $output),
             InstalledModule::SOURCE_COMPOSER => $this->fromComposer($source, $output),
             default => throw new \InvalidArgumentException(sprintf(
-                '"%s" is not a composer package (vendor/name[:version]), a git URL or a directory in %s/',
+                '"%s" is not a composer package (vendor/name[:version]), a git URL, a zip archive or a directory in %s/',
                 $source,
                 ModuleFinder::MODULES_DIR,
             )),
@@ -89,7 +96,164 @@ final class ModuleInstaller
         return $this->fromDir($dir, InstalledModule::SOURCE_GIT, $url, Shell::capture(['git', 'rev-parse', '--short', 'HEAD'], $dir), $output);
     }
 
-    private function fromDir(string $dir, string $source, ?string $package, ?string $version, ?OutputInterface $output): InstallResult
+    /** A zip file, or an https URL to one: unpacked into modules/<Name> (--name, else from the archive) */
+    private function fromZip(string $source, ?string $name, ?OutputInterface $output): InstallResult
+    {
+        $file = $source;
+        $temporary = null;
+        if (preg_match('#^https?://#i', $source)) {
+            $temporary = $file = (string) tempnam(sys_get_temp_dir(), 'silent-module-');
+            $output?->writeln("Downloading $source");
+            self::download($source, $file);
+        }
+
+        try {
+            $dir = self::unzip($file, $this->projectDir . '/' . ModuleFinder::MODULES_DIR, $name, $temporary === null ? basename($source) : basename((string) parse_url($source, PHP_URL_PATH)));
+        } finally {
+            if ($temporary !== null) {
+                @unlink($temporary);
+            }
+        }
+        $output?->writeln('Unpacked into ' . $this->relative($dir));
+
+        try {
+            return $this->fromDir($dir, InstalledModule::SOURCE_ZIP, null, null, $output, $source);
+        } catch (\Throwable $e) {
+            // not a module after all: nothing of it stays in modules/
+            Shell::run(['rm', '-rf', '--', $dir], $this->projectDir);
+            throw $e;
+        }
+    }
+
+    public static function isZip(string $source): bool
+    {
+        $path = preg_match('#^https?://#i', $source) ? (string) parse_url($source, PHP_URL_PATH) : $source;
+
+        return str_ends_with(strtolower($path), '.zip');
+    }
+
+    /**
+     * Unpacks a module archive into $modulesDir/<Name>: one top directory in it (as GitHub makes them) is
+     * its root. Name: $name, else from its composer.json (acme/proxy-module: ProxyModule), else from the
+     * top directory or the file (proxy-module-main: ProxyModule). Nothing is written outside that directory.
+     *
+     * @return string the module directory
+     */
+    public static function unzip(string $file, string $modulesDir, ?string $name = null, ?string $fileName = null): string
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            throw new \RuntimeException('Installing from a zip archive needs the zip extension of PHP (ext-zip)');
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($file, \ZipArchive::RDONLY) !== true) {
+            throw new \RuntimeException(sprintf('%s is not a zip archive', $fileName ?? $file));
+        }
+
+        try {
+            $entries = [];
+            $size = 0;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stat = (array) $zip->statIndex($i);
+                $path = str_replace('\\', '/', (string) ($stat['name'] ?? ''));
+                if ($path === '' || str_starts_with($path, '__MACOSX/')) {
+                    continue;
+                }
+                if (str_starts_with($path, '/') || preg_match('#(^|/)\.\.(/|$)#', $path) || preg_match('#^[A-Za-z]:#', $path)) {
+                    throw new \RuntimeException("The archive has a path outside of it: $path");
+                }
+                $size += (int) ($stat['size'] ?? 0);
+                if ($size > self::ZIP_MAX_BYTES) {
+                    throw new \RuntimeException(sprintf('The archive holds more than %d MB', self::ZIP_MAX_BYTES / 1024 / 1024));
+                }
+                $entries[$i] = $path;
+            }
+            if ($entries === []) {
+                throw new \RuntimeException('The archive is empty');
+            }
+
+            $tops = array_unique(array_map(static fn (string $p): string => explode('/', $p, 2)[0], $entries));
+            $root = count($tops) === 1 && array_filter($entries, static fn (string $p): bool => !str_contains(rtrim($p, '/'), '/') && !str_ends_with($p, '/')) === []
+                ? $tops[0] . '/'
+                : '';
+
+            $composer = $zip->getFromName($root . 'composer.json');
+            $package = is_string($composer) ? (json_decode($composer, true)['name'] ?? null) : null;
+            $name ??= self::moduleName(match (true) {
+                is_string($package) && str_contains($package, '/') => explode('/', $package, 2)[1],
+                $root !== '' => rtrim($root, '/'),
+                default => pathinfo((string) ($fileName ?? $file), PATHINFO_FILENAME),
+            });
+            if (!preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $name)) {
+                throw new \InvalidArgumentException("Cannot make a module directory name of the archive: pass --name");
+            }
+
+            $dir = rtrim($modulesDir, '/') . '/' . $name;
+            if (file_exists($dir)) {
+                throw new \RuntimeException("$dir exists already: pass another --name, or module:remove it first");
+            }
+            @mkdir($dir, 0775, true);
+            $created = $dir;
+
+            foreach ($entries as $i => $path) {
+                $relative = substr($path, strlen($root));
+                if ($relative === '' || $relative === false) {
+                    continue;
+                }
+                $target = $dir . '/' . $relative;
+                if (str_ends_with($relative, '/')) {
+                    @mkdir($target, 0775, true);
+                    continue;
+                }
+                @mkdir(dirname($target), 0775, true);
+                $stream = $zip->getStream($path);
+                if ($stream === false || file_put_contents($target, $stream) === false) {
+                    throw new \RuntimeException("Could not unpack $path");
+                }
+                fclose($stream);
+            }
+        } catch (\Throwable $e) {
+            // only what this call made goes: never a directory that was there before
+            if (isset($created) && is_dir($created)) {
+                Shell::run(['rm', '-rf', '--', $created], dirname($created));
+            }
+            throw $e;
+        } finally {
+            $zip->close();
+        }
+
+        return $dir;
+    }
+
+    /** proxy-module-main, silent-module-proxy, proxy_module-1.2.0: ProxyModule */
+    private static function moduleName(string $name): string
+    {
+        $name = (string) preg_replace(['/-(main|master|trunk|develop|v?\d[\w.]*)$/i', '/^silent-module-/i'], '', $name);
+
+        return self::studly($name);
+    }
+
+    private static function download(string $url, string $file): void
+    {
+        $client = \Symfony\Component\HttpClient\HttpClient::create(['timeout' => 120, 'max_redirects' => 5]);
+        $response = $client->request('GET', $url);
+        if ($response->getStatusCode() !== 200) {
+            throw new \RuntimeException(sprintf('%s answered %d', $url, $response->getStatusCode()));
+        }
+        $out = fopen($file, 'wb');
+        $bytes = 0;
+        foreach ($client->stream($response) as $chunk) {
+            $bytes += strlen($chunk->getContent());
+            if ($bytes > self::ZIP_MAX_BYTES) {
+                fclose($out);
+                $response->cancel();
+                throw new \RuntimeException(sprintf('%s is bigger than %d MB', $url, self::ZIP_MAX_BYTES / 1024 / 1024));
+            }
+            fwrite($out, $chunk->getContent());
+        }
+        fclose($out);
+    }
+
+    private function fromDir(string $dir, string $source, ?string $package, ?string $version, ?OutputInterface $output, ?string $from = null): InstallResult
     {
         $composer = $dir . '/composer.json';
         $data = is_file($composer) ? json_decode((string) file_get_contents($composer), true) : null;
@@ -100,7 +264,7 @@ final class ModuleInstaller
         $this->checkMergePlugin($output);
         $this->syncComposer($data, $output);
 
-        return $this->result($this->finder->inDir($dir, $source), $dir, $source, $package ?? ($data['name'] ?? null), $version ?? ($data['version'] ?? null));
+        return $this->result($this->finder->inDir($dir, $source === InstalledModule::SOURCE_ZIP ? ModuleInfo::SOURCE_LOCAL : $source), $dir, $source, $package ?? ($data['name'] ?? $from), $version ?? ($data['version'] ?? null));
     }
 
     private function fromComposer(string $requirement, ?OutputInterface $output): InstallResult
