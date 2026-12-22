@@ -17,7 +17,7 @@ final class Notes extends ModuleCollection
 
     public static function columns(): array
     {
-        return [Column::text('name', searchable: true), Column::size('size'), Column::badge('state', tones: ['new' => 'success'])];
+        return [Column::text('name', searchable: true), Column::size('size'), Column::badge('state')];
     }
 
     public function items(): iterable
@@ -28,7 +28,7 @@ final class Notes extends ModuleCollection
     }
 
     /** Gives the note another name */
-    #[AsOperation(params: RenameParams::class, icon: 'pencil')]
+    #[AsOperation(params: RenameParams::class)]
     public function rename(array $item, RenameParams $params, ActionContext $context): array
     {
         self::$notes[$params->name] = self::$notes[$item['id']];

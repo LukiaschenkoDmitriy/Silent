@@ -34,7 +34,7 @@ final class ParamField
         /** null is a value of its own */
         public readonly bool $nullable = false,
         public readonly ?string $description = null,
-        public readonly ?string $placeholder = null,
+        public readonly ?string $example = null,
         public readonly ?array $options = null,
         /** As JSON: an enum by its value, an object as an array */
         public readonly mixed $default = null,
@@ -48,14 +48,12 @@ final class ParamField
         public readonly ?string $class = null,
         /** @var ?array{0: class-string, 1: string} where the choices come from (Param::$choices) */
         public readonly ?array $choicesFrom = null,
-        /** A secret (Param::$secret): a password field; its value is not given out */
+        /** A secret (Param::$secret): its value is not given out */
         public readonly bool $secret = false,
-        /** When clients show it (Param::$visible) */
-        public readonly ?string $visible = null,
-        /** Choices of the client (Param::$source) */
-        public readonly ?string $source = null,
-        /** An editor of the client (Param::$editor) */
-        public readonly ?string $editor = null,
+        /** When it counts (Param::$relevantWhen) */
+        public readonly ?string $relevantWhen = null,
+        /** The markup of a text (Param::$markup) */
+        public readonly ?string $markup = null,
     ) {}
 
     /** @return ?array<string|int, string> the values to pick from: an enum's, or Param::$choices asked now */
@@ -93,7 +91,7 @@ final class ParamField
             'required' => $this->required,
             'nullable' => $this->nullable,
             'description' => $this->description,
-            'placeholder' => $this->placeholder,
+            'example' => $this->example,
             'options' => $this->options(),
             'default' => $this->default,
             'hasDefault' => $this->hasDefault,
@@ -102,9 +100,8 @@ final class ParamField
             'items' => $this->items?->toArray(),
             'fields' => $this->fields !== null ? array_map(static fn (ParamField $f): array => $f->toArray(), $this->fields) : null,
             'secret' => $this->secret ?: null,
-            'visible' => $this->visible,
-            'source' => $this->source,
-            'editor' => $this->editor,
+            'relevantWhen' => $this->relevantWhen,
+            'markup' => $this->markup,
         ], static fn (mixed $value, string $key): bool => $value !== null || $key === 'default' && $hasDefault, ARRAY_FILTER_USE_BOTH);
     }
 }

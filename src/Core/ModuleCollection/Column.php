@@ -3,17 +3,16 @@
 namespace Silent\Core\ModuleCollection;
 
 use Silent\Core\Module\Params\ParamsSchema;
-use Silent\Core\ModuleAction\Ui;
 
 /**
- * A column of a collection: which key of the items, and how a client shows its value.
+ * A column of a collection: which key of the items, and what kind of value it holds.
  *
  *   text      a string
  *   number    a number, with thousands separated
  *   duration  milliseconds, as 1m 05s
  *   date      a Unix timestamp (seconds) or an ISO 8601 string, as a date and time
  *   size      bytes, as 1.2 MB
- *   badge     a string in a coloured badge: tones maps values to Ui tones (gray for the others)
+ *   badge     a short value out of a few (a state: allowed, pending, blocked)
  *   url       a link
  *   bool      yes / no
  */
@@ -27,8 +26,6 @@ final class Column
         public readonly string $type = 'text',
         /** default: from the name */
         public readonly ?string $label = null,
-        /** @var array<string, string> badge: value => tone of Ui::TONES */
-        public readonly array $tones = [],
         public readonly bool $sortable = true,
         /** Clients search in it */
         public readonly bool $searchable = false,
@@ -39,11 +36,6 @@ final class Column
     ) {
         if (!in_array($type, self::TYPES, true)) {
             throw new \InvalidArgumentException(sprintf('Column %s: type "%s" (%s)', $name, $type, implode(', ', self::TYPES)));
-        }
-        foreach ($tones as $value => $tone) {
-            if (!in_array($tone, Ui::TONES, true)) {
-                throw new \InvalidArgumentException(sprintf('Column %s: tone "%s" of %s (%s)', $name, $tone, $value, implode(', ', Ui::TONES)));
-            }
         }
     }
 
@@ -72,10 +64,9 @@ final class Column
         return new self($name, 'size', $label);
     }
 
-    /** @param array<string, string> $tones value => tone of Ui::TONES */
-    public static function badge(string $name, ?string $label = null, array $tones = []): self
+    public static function badge(string $name, ?string $label = null): self
     {
-        return new self($name, 'badge', $label, $tones);
+        return new self($name, 'badge', $label);
     }
 
     public static function url(string $name, ?string $label = null): self
@@ -95,7 +86,6 @@ final class Column
             'name' => $this->name,
             'type' => $this->type,
             'label' => $this->label ?? ucfirst(ParamsSchema::words($this->name)),
-            'tones' => (object) $this->tones,
             'sortable' => $this->sortable,
             'searchable' => $this->searchable,
             'hidden' => $this->hidden,

@@ -63,7 +63,8 @@ final class ModuleCollectionsTest extends TestCase
         self::assertSame('Note', $array['itemLabel']);
         self::assertSame('The notes kept in memory', $array['description']);
         self::assertSame(['name', 'size', 'state'], array_column($array['columns'], 'name'));
-        self::assertSame(['success'], array_values((array) $array['columns'][2]['tones']));
+        self::assertSame('badge', $array['columns'][2]['type']);
+        self::assertArrayNotHasKey('tones', $array['columns'][2]);
         self::assertSame(['rename', 'delete', 'add'], array_column($array['operations'], 'name'));
         self::assertSame('Gives the note another name', $array['operations'][0]['description']);
         self::assertSame('name', $array['operations'][0]['params'][0]['name']);

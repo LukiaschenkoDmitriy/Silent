@@ -45,7 +45,6 @@ final class ModuleActionsEdgeTest extends TestCase
         self::assertFalse($plain->needsModuleOn);
         self::assertNull($plain->paramsClass());
         self::assertNull($plain->paramsSchema());
-        self::assertNull($plain->ui());
         self::assertNull($plain->status('s1'), 'not stoppable: no status');
         self::assertInstanceOf(PlainStep::class, $plain->create());
     }
@@ -76,7 +75,6 @@ final class ModuleActionsEdgeTest extends TestCase
 
         self::assertSame([], $actions->all());
         self::assertSame([], $actions->running('s1'));
-        self::assertSame([], $actions->ui('s1'));
         $this->expectExceptionMessage('No action "x"');
         $actions->get('x');
     }

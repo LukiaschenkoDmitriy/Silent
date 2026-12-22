@@ -6,7 +6,6 @@ use Silent\Core\ModuleAction\ActionContext;
 use Silent\Core\ModuleAction\ActionStatus;
 use Silent\Core\ModuleAction\AsAction;
 use Silent\Core\ModuleAction\ModuleAction;
-use Silent\Core\ModuleAction\Ui;
 use Silent\Core\WebDriver\WebDriverInterface;
 
 /** Ends by itself (awaitable): its state in a static, by session */
@@ -38,15 +37,5 @@ final class Replay extends ModuleAction
         self::$states[$sessionId] = ActionStatus::failed(2000, 2005, 'stopped by the user');
 
         return null;
-    }
-
-    public static function ui(): ?Ui
-    {
-        return Ui::make()
-            ->progress(Ui::HEADER, '{info.done}', '{info.total}', label: '{label} {info.name}')
-            ->lock('control', 'A replay runs')
-            ->notice(Ui::HEADER, 'Failed: {error}', tone: 'danger', when: 'failed', for: null)
-            ->notice(Ui::STEP_FORM, 'Last: {result.deep.value}{result.missing}{info.nope}', when: 'always')
-            ->badge(Ui::LIST, 'R', when: 'finished', for: 3);
     }
 }

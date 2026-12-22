@@ -74,11 +74,6 @@ class Module implements ModuleInterface {
         return [];
     }
 
-    /** What it shows on the dashboard of the clients (the CRM), while it is installed; null: nothing */
-    public static function dashboard(): ?Dashboard
-    {
-        return null;
-    }
 
         /** @return list<class-string<\Silent\Core\ModuleAction\ModuleAction>> none by default */
     public static function actions(): array

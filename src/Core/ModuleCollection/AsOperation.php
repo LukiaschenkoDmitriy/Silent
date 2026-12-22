@@ -25,11 +25,9 @@ final class AsOperation
         public readonly ?string $params = null,
         /** Runs on one item (true) or on the collection */
         public readonly bool $item = true,
-        /** It destroys something: clients show it in red */
+        /** It destroys something (a delete): not undone */
         public readonly bool $danger = false,
         /** Clients ask this before running it (default for a danger one: "<label>?"); {name} etc. come from the item */
         public readonly ?string $confirm = null,
-        /** An icon name of Ui::ICONS */
-        public readonly ?string $icon = null,
     ) {}
 }

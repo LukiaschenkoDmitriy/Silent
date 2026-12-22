@@ -3,8 +3,8 @@
 namespace Silent\Core\Module\Params;
 
 /**
- * What a client shows for a param of a module: on a promoted constructor param of the class of
- * Module::paramsClass(). The type, default and whether it is required come from PHP; without a
+ * What a param of a module is: on a promoted constructor param of the class of Module::paramsClass().
+ * Facts about the value only: how a client shows it is the client's. The type, default and whether it is required come from PHP; without a
  * description the doc comment of the property is taken.
  *
  *   public function __construct(
@@ -21,12 +21,13 @@ final class Param
         /** Default: the name, in words (navigationTimeout: Navigation timeout) */
         public readonly ?string $label = null,
         public readonly ?string $description = null,
-        public readonly ?string $placeholder = null,
+        /** A value as it could be: "https://example.com", "{{ item.title }}" */
+        public readonly ?string $example = null,
         public readonly int|float|null $min = null,
         public readonly int|float|null $max = null,
         /** The items of an array param: string, int, float, bool, or a class (enum, params object). Default string */
         public readonly ?string $items = null,
-        /** A string of several lines (a script, a list of lines) */
+        /** A string of several lines (a script, a list of lines): its type is text, not string */
         public readonly bool $multiline = false,
         /**
          * A public static method of the params class that gives the values to pick from, value => label
@@ -35,29 +36,27 @@ final class Param
          */
         public readonly ?string $choices = null,
         /**
-         * A secret (a token, a password): clients show a password field, and the settings of a module
-         * are given out without its value (ModuleSettings::describe()); saving it empty keeps the one kept
+         * A secret (a token, a password): the settings of a module are given out without its value
+         * (ModuleSettings::describe()); saving it empty keeps the one kept
          */
         public readonly bool $secret = false,
         /**
-         * When clients show it, by another param of the same params: "does=link" (that value),
-         * "does=scenario|link" (one of them), "wait" (on, not empty), "!wait" (off, empty).
-         * A hidden one keeps its value; it is only a matter of the form
+         * It counts only when another param of the same params is so: "does=link" (that value),
+         * "does=scenario|link" (one of them), "wait" (on, not empty), "!wait" (off, empty). When it
+         * does not, its value is kept and not used
          */
-        public readonly ?string $visible = null,
+        public readonly ?string $relevantWhen = null,
         /**
-         * The values to pick from are of the client, not of the module: "scenarios" (the scenarios of
-         * the CRM). A client that has none shows a plain field
+         * The markup of a text: "markdown" or "html", or "@format": the value of the param format of the
+         * same params (plain, markdown, html)
          */
-        public readonly ?string $source = null,
-        /**
-         * An editor of its own for a text, if the client has one: "message" (a message with formatting:
-         * a toolbar, and how it will look by the params format, buttons, imageUrl, screenshot)
-         */
-        public readonly ?string $editor = null,
+        public readonly ?string $markup = null,
     ) {
-        if ($visible !== null && !preg_match('/^!?[A-Za-z_]\w*(=[^|]+(\|[^|]+)*)?$/', $visible)) {
-            throw new \LogicException("Param visible: \"$visible\" is not name, !name, name=value or name=a|b");
+        if ($relevantWhen !== null && !preg_match('/^!?[A-Za-z_]\w*(=[^|]+(\|[^|]+)*)?$/', $relevantWhen)) {
+            throw new \LogicException("Param relevantWhen: \"$relevantWhen\" is not name, !name, name=value or name=a|b");
+        }
+        if ($markup !== null && !preg_match('/^(markdown|html|@[A-Za-z_]\w*)$/', $markup)) {
+            throw new \LogicException("Param markup: \"$markup\" is not markdown, html or @param");
         }
     }
 }

@@ -12,7 +12,7 @@ final class ActionStatus
     public const FINISHED = 'finished';
     public const FAILED = 'failed';
 
-    /** @param array<string, mixed> $info what clients may show of it (Ui texts: {info.name}) */
+    /** @param array<string, mixed> $info what it tells of itself while it runs (a name, a count) */
     public function __construct(
         public readonly string $state,
         /** Unix time it started */

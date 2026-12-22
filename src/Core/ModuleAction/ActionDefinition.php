@@ -73,12 +73,6 @@ final class ActionDefinition
         return $class === null ? [] : ResultSchema::describe($class);
     }
 
-    /** What it shows in the clients (ModuleAction::ui()), null: nothing */
-    public function ui(): ?Ui
-    {
-        return ($this->class)::ui();
-    }
-
     /** What it does in the session now (stoppable ones): null when it never ran there */
     public function status(string $sessionId): ?ActionStatus
     {

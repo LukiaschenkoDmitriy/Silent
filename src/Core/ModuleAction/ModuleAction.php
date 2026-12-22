@@ -69,12 +69,6 @@ abstract class ModuleAction
         throw new \LogicException(static::class . ' cannot be stopped (AsAction stoppable)');
     }
 
-    /** What the clients show of it (a frame, a badge, a Stop button, ...), null: nothing */
-    public static function ui(): ?Ui
-    {
-        return null;
-    }
-
     public function setParams(mixed $params): void
     {
         $this->params = $params;

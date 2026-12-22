@@ -13,7 +13,7 @@ final class EdgeParams
      * @param list<Size> $sizes
      */
     public function __construct(
-        #[Param(min: 1, max: 5, placeholder: '1..5')]
+        #[Param(min: 1, max: 5, example: '1..5')]
         public int $level = 3,
         public ?int $timeout = null,
         public ?float $ratio = null,
@@ -26,11 +26,11 @@ final class EdgeParams
         #[Param(items: Size::class)]
         public array $sizes = [],
         public bool $flag = false,
-        #[Param(visible: 'flag')]
+        #[Param(relevantWhen: 'flag')]
         public string $shown = '',
-        #[Param(visible: 'priority=1|2', source: 'scenarios')]
+        #[Param(relevantWhen: 'priority=1|2', markup: 'markdown')]
         public string $scenario = '',
-        #[Param(editor: 'message', multiline: true)]
+        #[Param(multiline: true, markup: '@note')]
         public string $message = '',
         public ?string $note = null,
         #[Param(items: 'integer')]

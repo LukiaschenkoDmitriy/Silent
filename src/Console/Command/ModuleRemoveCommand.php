@@ -3,6 +3,7 @@
 namespace Silent\Console\Command;
 
 use Silent\Console\Module\ModuleFinder;
+use Silent\Console\Module\ModuleDependencies;
 use Silent\Console\Module\ModuleInstaller;
 use Silent\Core\Database\Entity\InstalledModule;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -41,6 +42,20 @@ final class ModuleRemoveCommand extends AbstractModuleCommand
         $class = $this->moduleClass((string) $input->getArgument('module'));
         $installed = $store->findInstalled($class);
         $delete = (bool) $input->getOption('delete');
+
+        // an installed module that needs it (extra.silent.requires): that one goes first
+        $others = [];
+        foreach ($store->installed() as $other) {
+            if ($other->class !== $class && ($info = $this->finder->resolve($other->class)) !== null) {
+                $others[] = $info;
+            }
+        }
+        $dependents = ModuleDependencies::dependents($class, $others);
+        if ($dependents !== []) {
+            $io->error(sprintf('%s is needed by %s: remove %s first', self::short($class), implode(', ', $dependents), count($dependents) > 1 ? 'them' : 'it'));
+
+            return Command::FAILURE;
+        }
 
         $what = match (true) {
             $installed === null => 'it is not registered: only its state in the Setups is dropped',

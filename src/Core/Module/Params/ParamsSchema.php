@@ -59,7 +59,7 @@ final class ParamsSchema
             required: !$hasDefault && !$type->allowsNull(),
             nullable: $type->allowsNull(),
             description: $description,
-            placeholder: $attribute->placeholder,
+            example: $attribute->example,
             options: $kind['options'] ?? null,
             default: $hasDefault ? ParamsMapper::export($parameter->getDefaultValue()) : null,
             hasDefault: $hasDefault,
@@ -70,9 +70,8 @@ final class ParamsSchema
             class: $kind['class'] ?? null,
             choicesFrom: $attribute->choices !== null ? self::choices($class, $name, $attribute->choices) : null,
             secret: $attribute->secret,
-            visible: $attribute->visible,
-            source: $attribute->source,
-            editor: $attribute->editor,
+            relevantWhen: $attribute->relevantWhen,
+            markup: $attribute->markup,
         );
     }
 

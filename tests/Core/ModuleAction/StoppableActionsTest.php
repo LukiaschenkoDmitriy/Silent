@@ -6,7 +6,6 @@ use PHPUnit\Framework\TestCase;
 use Silent\Core\ModuleAction\ActionContext;
 use Silent\Core\ModuleAction\ActionFailedException;
 use Silent\Core\ModuleAction\ModuleActions;
-use Silent\Core\ModuleAction\Ui;
 use Silent\Core\WebDriver\WebDriverInterface;
 use Tests\Fixtures\ModuleAction\ActionModule;
 use Tests\Fixtures\ModuleAction\StoppableModule;
@@ -52,44 +51,7 @@ final class StoppableActionsTest extends TestCase
         ModuleActions::of([ActionModule::class])->stop('fixture.greet', 's1');
     }
 
-    public function testUiOfTheState(): void
-    {
-        $actions = ModuleActions::of([StoppableModule::class]);
-        self::assertSame([], $actions->ui('s1'));
-
-        $actions->run('fixture.ticker', $this->createStub(WebDriverInterface::class), null, new ActionContext('s1'));
-        $ui = $actions->ui('s1');
-        self::assertSame(['frame', 'badge', 'button', 'badge'], array_column($ui, 'type'));
-        self::assertSame('● Ticker {timer} · tick', $ui[1]['text']);
-        self::assertSame(['fixture.ticker', 1000], [$ui[2]['action'], $ui[2]['since']]);
-        self::assertSame('stop', $ui[2]['calls']);
-        self::assertSame(['TICK'], array_column($actions->ui('s1', [Ui::LIST]), 'text'));
-
-        $actions->stop('fixture.ticker', 's1');
-        self::assertSame(['Done: 10 ticks'], array_column($actions->ui('s1', null, 1012), 'text'));
-        self::assertSame([], $actions->ui('s1', null, 1020));
-    }
-
-    public function testTheVocabularyIsChecked(): void
-    {
-        foreach ([
-            fn () => Ui::make()->badge('nowhere', 'x'),
-            fn () => Ui::make()->badge(Ui::VIEWER, 'x', tone: 'pink'),
-            fn () => Ui::make()->badge(Ui::VIEWER, 'x', icon: 'skull'),
-            fn () => Ui::make()->badge(Ui::VIEWER, 'x', when: 'sometimes'),
-            fn () => Ui::make()->frame(Ui::LIST),
-            fn () => Ui::make()->button(Ui::VIEWER, 'Go', calls: 'eval'),
-        ] as $i => $bad) {
-            try {
-                $bad();
-                self::fail("case $i passed");
-            } catch (\InvalidArgumentException) {
-                $this->addToAssertionCount(1);
-            }
-        }
-    }
-
-    public function testAwaitAndLock(): void
+    public function testAwait(): void
     {
         $actions = ModuleActions::of([StoppableModule::class]);
         $actions->run('fixture.ticker', $this->createStub(WebDriverInterface::class), null, new ActionContext('s1'));
@@ -101,10 +63,5 @@ final class StoppableActionsTest extends TestCase
         }, 1);
         self::assertSame('finished', $status?->state);
         self::assertSame(['ticks' => 3], $status->result);
-
-        $ui = Ui::make()->lock('control', 'A replay runs')->elements();
-        self::assertSame(['lock', 'control', 'A replay runs'], [$ui[0]['type'], $ui[0]['target'], $ui[0]['text']]);
-        $this->expectException(\InvalidArgumentException::class);
-        Ui::make()->lock('keyboard');
     }
 }

@@ -18,16 +18,12 @@ final class OperationDefinition
         public readonly bool $item,
         public readonly bool $danger,
         public readonly ?string $confirm,
-        public readonly ?string $icon,
     ) {}
 
     public static function of(\ReflectionMethod $method, AsOperation $attribute): self
     {
         if ($attribute->params !== null && !class_exists($attribute->params)) {
             throw new \InvalidArgumentException(sprintf('%s::%s(): no params class %s', $method->class, $method->name, $attribute->params));
-        }
-        if ($attribute->icon !== null && !in_array($attribute->icon, \Silent\Core\ModuleAction\Ui::ICONS, true)) {
-            throw new \InvalidArgumentException(sprintf('%s::%s(): no icon "%s" (%s)', $method->class, $method->name, $attribute->icon, implode(', ', \Silent\Core\ModuleAction\Ui::ICONS)));
         }
         $label = $attribute->label ?? ucfirst(ParamsSchema::words($method->name));
 
@@ -40,7 +36,6 @@ final class OperationDefinition
             item: $attribute->item,
             danger: $attribute->danger,
             confirm: $attribute->confirm ?? ($attribute->danger ? "$label?" : null),
-            icon: $attribute->icon,
         );
     }
 
@@ -60,7 +55,6 @@ final class OperationDefinition
             'item' => $this->item,
             'danger' => $this->danger,
             'confirm' => $this->confirm,
-            'icon' => $this->icon,
             'params' => $this->paramsSchema(),
         ];
     }

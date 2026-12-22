@@ -43,7 +43,7 @@ final class PlainShelf extends ModuleCollection
      *
      * More text
      */
-    #[AsOperation(name: 'fill-up', params: FillParams::class, item: false, danger: true, confirm: 'Sure?', icon: 'plus')]
+    #[AsOperation(name: 'fill-up', params: FillParams::class, item: false, danger: true, confirm: 'Sure?')]
     public function fill(?array $item, FillParams $params): int
     {
         for ($i = 0; $i < $params->count; $i++) {

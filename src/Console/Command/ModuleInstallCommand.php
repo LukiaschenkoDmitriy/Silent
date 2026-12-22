@@ -3,6 +3,7 @@
 namespace Silent\Console\Command;
 
 use Silent\Console\Module\ModuleFinder;
+use Silent\Console\Module\ModuleDependencies;
 use Silent\Console\Module\ModuleInstaller;
 use Silent\Core\Database\Database;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -57,6 +58,26 @@ final class ModuleInstallCommand extends AbstractModuleCommand
         $setup = $turnOn ? $this->setup($input, $io) : null;
 
         $result = $this->installer->install((string) $input->getArgument('source'), $input->getOption('name'), $output);
+
+        // the modules it needs (extra.silent.requires): installed before, or installed with it
+        $installed = array_merge(
+            $store !== null ? array_map(static fn ($m): string => $m->class, $store->installed()) : [],
+            array_map(static fn ($m): string => $m->class, $result->modules),
+        );
+        foreach ($result->modules as $module) {
+            $missing = ModuleDependencies::missing($module, $installed);
+            if ($missing === []) {
+                continue;
+            }
+            $message = sprintf('%s needs %s: install %s first (bin/silent module:install %s)', $module->shortName(), implode(', ', $missing), count($missing) > 1 ? 'them' : 'it', $missing[0]);
+            if ($store === null) {
+                $io->warning($message);
+                continue;
+            }
+            $io->error($message . sprintf('. %s is not registered; its files stay in %s.', $module->shortName(), $result->path));
+
+            return Command::FAILURE;
+        }
 
         $rows = [];
         foreach ($result->modules as $module) {

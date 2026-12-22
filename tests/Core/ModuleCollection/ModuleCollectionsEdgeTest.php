@@ -10,7 +10,6 @@ use Silent\Core\ModuleCollection\CollectionDefinition;
 use Silent\Core\ModuleCollection\Column;
 use Silent\Core\ModuleCollection\ModuleCollections;
 use Tests\Fixtures\ModuleCollection\BadColumnModule;
-use Tests\Fixtures\ModuleCollection\BadIconModule;
 use Tests\Fixtures\ModuleCollection\ClashingNotesModule;
 use Tests\Fixtures\ModuleCollection\FillParams;
 use Tests\Fixtures\ModuleCollection\MissingParamsModule;
@@ -60,8 +59,9 @@ final class ModuleCollectionsEdgeTest extends TestCase
             $ops[$op['name']] = $op;
         }
 
-        self::assertSame(['Look at', '', true, false, 'Look at {title}?', null, null], [$ops['inspect']['label'], $ops['inspect']['description'], $ops['inspect']['item'], $ops['inspect']['danger'], $ops['inspect']['confirm'], $ops['inspect']['icon'], $ops['inspect']['params']]);
-        self::assertSame(['Fill', 'Adds things', false, true, 'Sure?', 'plus'], [$ops['fill-up']['label'], $ops['fill-up']['description'], $ops['fill-up']['item'], $ops['fill-up']['danger'], $ops['fill-up']['confirm'], $ops['fill-up']['icon']]);
+        self::assertSame(['Look at', '', true, false, 'Look at {title}?', null], [$ops['inspect']['label'], $ops['inspect']['description'], $ops['inspect']['item'], $ops['inspect']['danger'], $ops['inspect']['confirm'], $ops['inspect']['params']]);
+        self::assertSame(['Fill', 'Adds things', false, true, 'Sure?'], [$ops['fill-up']['label'], $ops['fill-up']['description'], $ops['fill-up']['item'], $ops['fill-up']['danger'], $ops['fill-up']['confirm']]);
+        self::assertArrayNotHasKey('icon', $ops['fill-up'], 'how an operation looks is up to the client');
         self::assertSame(['count', 'title'], array_column($ops['fill-up']['params'], 'name'));
         self::assertSame(['Break it', 'Break it?'], [$ops['break-it']['label'], $ops['break-it']['confirm']], 'a danger one is confirmed by default');
         self::assertSame(FillParams::class, self::shelf()->get(self::SHELF)->operation('fill-up')->paramsClass);
@@ -69,7 +69,7 @@ final class ModuleCollectionsEdgeTest extends TestCase
 
     public function testWhatIsRefusedByModule(): void
     {
-        $collections = ModuleCollections::of([BadColumnModule::class, TwoOperationsModule::class, BadIconModule::class, MissingParamsModule::class,
+        $collections = ModuleCollections::of([BadColumnModule::class, TwoOperationsModule::class, MissingParamsModule::class,
             NotACollectionModule::class, TwiceShelfModule::class, NotesModule::class, ClashingNotesModule::class, ActionModule::class, \stdClass::class]);
         $errors = $collections->errors();
 
@@ -77,7 +77,6 @@ final class ModuleCollectionsEdgeTest extends TestCase
         self::assertSame(Notes::class, $collections->get('notes-module.notes')->class, 'the first keeps its name');
         self::assertStringContainsString('is not a ' . Column::class, $errors[BadColumnModule::class]);
         self::assertStringContainsString('two operations "go"', $errors[TwoOperationsModule::class]);
-        self::assertStringContainsString('no icon "skull"', $errors[BadIconModule::class]);
         self::assertStringContainsString('no params class No\Such\Params', $errors[MissingParamsModule::class]);
         self::assertStringContainsString('does not extend', $errors[NotACollectionModule::class]);
         self::assertStringContainsString('"twice-shelf-module.plain-shelf"', $errors[TwiceShelfModule::class]);
@@ -217,23 +216,21 @@ final class ModuleCollectionsEdgeTest extends TestCase
 
     public function testColumns(): void
     {
-        $column = new Column('sizeBytes', 'size', tones: [], sortable: false, searchable: true, hidden: true, description: 'd');
+        $column = new Column('sizeBytes', 'size', sortable: false, searchable: true, hidden: true, description: 'd');
 
         self::assertSame(['name' => 'sizeBytes', 'type' => 'size', 'label' => 'Size bytes', 'sortable' => false, 'searchable' => true, 'hidden' => true, 'description' => 'd'],
-            array_diff_key($column->toArray(), ['tones' => 0]));
-        self::assertEquals(new \stdClass(), $column->toArray()['tones'], 'no tones: {} in JSON');
-        self::assertSame('{}', json_encode($column->toArray()['tones']));
+            $column->toArray(), 'no tones: how a badge looks is up to the client');
         self::assertSame('Mine', Column::url('u', 'Mine')->toArray()['label']);
 
         $types = array_map(static fn (Column $c): string => $c->type, [Column::text('a'), Column::number('a'), Column::duration('a'), Column::date('a'), Column::size('a'), Column::badge('a'), Column::url('a'), Column::bool('a')]);
         self::assertSame(Column::TYPES, $types);
         self::assertTrue(Column::text('a', searchable: true)->searchable);
-        self::assertSame(['done' => 'success'], Column::badge('s', tones: ['done' => 'success'])->tones);
+        self::assertSame(['badge', 'State'], [Column::badge('s', 'State')->type, Column::badge('s', 'State')->label]);
     }
 
     public function testColumnsRefused(): void
     {
-        foreach ([fn () => new Column('a', 'image'), fn () => Column::badge('a', tones: ['x' => 'pink']), fn () => new Column('a', 'TEXT')] as $i => $bad) {
+        foreach ([fn () => new Column('a', 'image'), fn () => new Column('a', 'TEXT')] as $i => $bad) {
             try {
                 $bad();
                 self::fail("case $i");

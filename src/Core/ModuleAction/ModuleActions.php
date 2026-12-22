@@ -177,33 +177,4 @@ final class ModuleActions
 
         return $running;
     }
-
-    /**
-     * What the actions show for a session now (ModuleAction::ui(), Ui::render()); an action whose
-     * ui() or status() throws shows nothing
-     *
-     * @param ?list<string> $slots only these
-     * @return list<array<string, mixed>>
-     */
-    public function ui(string $sessionId, ?array $slots = null, ?int $now = null): array
-    {
-        $shown = [];
-        foreach ($this->all() as $definition) {
-            try {
-                $ui = $definition->ui();
-                if ($ui === null) {
-                    continue;
-                }
-                foreach ($ui->render($definition, $definition->status($sessionId), $now) as $element) {
-                    if ($slots === null || in_array($element['slot'], $slots, true)) {
-                        $shown[] = $element;
-                    }
-                }
-            } catch (\Throwable) {
-                continue;
-            }
-        }
-
-        return $shown;
-    }
 }

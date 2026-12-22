@@ -8,7 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Silent\Core\Module\Params\Param;
 use Silent\Core\Module\Params\ParamField;
 use Silent\Core\Module\Params\ParamsSchema;
-use Tests\Fixtures\Params\BadVisibleParams;
+use Tests\Fixtures\Params\BadMarkupParams;
+use Tests\Fixtures\Params\BadRelevantWhenParams;
 use Tests\Fixtures\Params\EdgeParams;
 use Tests\Fixtures\Params\InstanceChoicesParams;
 use Tests\Fixtures\Params\MissingChoicesParams;
@@ -40,7 +41,7 @@ final class ParamsSchemaEdgeTest extends TestCase
         $f = self::fields(EdgeParams::class);
 
         self::assertSame(ParamField::INTEGER, $f['level']->type);
-        self::assertSame([1, 5, '1..5', 3], [$f['level']->min, $f['level']->max, $f['level']->placeholder, $f['level']->default]);
+        self::assertSame([1, 5, '1..5', 3], [$f['level']->min, $f['level']->max, $f['level']->example, $f['level']->default]);
 
         self::assertTrue($f['timeout']->nullable);
         self::assertFalse($f['timeout']->required);
@@ -65,9 +66,11 @@ final class ParamsSchemaEdgeTest extends TestCase
         self::assertTrue($f['sizes']->items?->required);
 
         self::assertSame(ParamField::BOOLEAN, $f['flag']->type);
-        self::assertSame('flag', $f['shown']->visible);
-        self::assertSame(['priority=1|2', 'scenarios'], [$f['scenario']->visible, $f['scenario']->source]);
-        self::assertSame([ParamField::TEXT, 'message'], [$f['message']->type, $f['message']->editor]);
+        self::assertSame('flag', $f['shown']->relevantWhen);
+        self::assertNull($f['shown']->markup);
+        self::assertSame(['priority=1|2', 'markdown'], [$f['scenario']->relevantWhen, $f['scenario']->markup]);
+        self::assertSame(ParamField::STRING, $f['scenario']->type, 'markup alone does not make a text');
+        self::assertSame([ParamField::TEXT, '@note'], [$f['message']->type, $f['message']->markup]);
         self::assertFalse($f['note']->required);
     }
 
@@ -79,13 +82,18 @@ final class ParamsSchemaEdgeTest extends TestCase
         }
 
         self::assertSame(['name' => 'level', 'type' => 'integer', 'label' => 'Level', 'required' => false, 'nullable' => false,
-            'placeholder' => '1..5', 'default' => 3, 'hasDefault' => true, 'min' => 1, 'max' => 5], $described['level']);
+            'example' => '1..5', 'default' => 3, 'hasDefault' => true, 'min' => 1, 'max' => 5], $described['level']);
         self::assertArrayNotHasKey('secret', $described['level']);
         self::assertArrayNotHasKey('class', $described['priority']);
         self::assertArrayNotHasKey('options', $described['ports']);
         self::assertSame('integer', $described['ports']['items']['type']);
         self::assertSame(['width', 'height'], array_column($described['sizes']['items']['fields'], 'name'));
-        self::assertSame(['flag', 'priority=1|2', 'scenarios', 'message'], [$described['shown']['visible'], $described['scenario']['visible'], $described['scenario']['source'], $described['message']['editor']]);
+        self::assertSame(['flag', 'priority=1|2', 'markdown', '@note'], [$described['shown']['relevantWhen'], $described['scenario']['relevantWhen'], $described['scenario']['markup'], $described['message']['markup']]);
+        self::assertArrayNotHasKey('markup', $described['shown']);
+        self::assertArrayNotHasKey('relevantWhen', $described['message']);
+        foreach (['placeholder', 'visible', 'source', 'editor'] as $gone) {
+            self::assertArrayNotHasKey($gone, $described['message']);
+        }
         self::assertSame([], $described['ports']['default'], 'an empty list is a default');
         self::assertArrayHasKey('default', $described['note'], 'a null default is a default');
     }
@@ -148,7 +156,8 @@ final class ParamsSchemaEdgeTest extends TestCase
         yield 'no type' => [UntypedParams::class, 'one type'];
         yield 'choices not there' => [MissingChoicesParams::class, 'choices "nowhere" is not a static method'];
         yield 'choices not static' => [InstanceChoicesParams::class, 'choices "names" is not a static method'];
-        yield 'bad visible' => [BadVisibleParams::class, 'Param visible: "a == b"'];
+        yield 'bad relevantWhen' => [BadRelevantWhenParams::class, 'Param relevantWhen: "a == b" is not name, !name, name=value or name=a|b'];
+        yield 'bad markup' => [BadMarkupParams::class, 'Param markup: "bbcode" is not markdown, html or @param'];
     }
 
     /** @param class-string $class */
@@ -193,7 +202,7 @@ final class ParamsSchemaEdgeTest extends TestCase
     }
 
     /** @return iterable<array{string}> */
-    public static function goodVisible(): iterable
+    public static function goodRelevantWhen(): iterable
     {
         yield ['wait'];
         yield ['!wait'];
@@ -203,14 +212,14 @@ final class ParamsSchemaEdgeTest extends TestCase
         yield ['!a=b'];
     }
 
-    #[DataProvider('goodVisible')]
-    public function testVisibleForms(string $visible): void
+    #[DataProvider('goodRelevantWhen')]
+    public function testRelevantWhenForms(string $relevantWhen): void
     {
-        self::assertSame($visible, (new Param(visible: $visible))->visible);
+        self::assertSame($relevantWhen, (new Param(relevantWhen: $relevantWhen))->relevantWhen);
     }
 
     /** @return iterable<array{string}> */
-    public static function badVisible(): iterable
+    public static function badRelevantWhen(): iterable
     {
         yield [''];
         yield ['=x'];
@@ -222,11 +231,48 @@ final class ParamsSchemaEdgeTest extends TestCase
         yield ['a b'];
     }
 
-    #[DataProvider('badVisible')]
-    public function testVisibleRefused(string $visible): void
+    #[DataProvider('badRelevantWhen')]
+    public function testRelevantWhenRefused(string $relevantWhen): void
     {
         $this->expectException(\LogicException::class);
-        new Param(visible: $visible);
+        new Param(relevantWhen: $relevantWhen);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function goodMarkup(): iterable
+    {
+        yield ['markdown'];
+        yield ['html'];
+        yield ['@format'];
+        yield ['@_x1'];
+    }
+
+    #[DataProvider('goodMarkup')]
+    public function testMarkupForms(string $markup): void
+    {
+        self::assertSame($markup, (new Param(markup: $markup))->markup);
+    }
+
+    /** @return iterable<array{string}> */
+    public static function badMarkup(): iterable
+    {
+        yield [''];
+        yield ['plain'];
+        yield ['Markdown'];
+        yield ['HTML'];
+        yield ['@'];
+        yield ['@1x'];
+        yield ['@a b'];
+        yield ['format'];
+        yield ['markdown|html'];
+    }
+
+    #[DataProvider('badMarkup')]
+    public function testMarkupRefused(string $markup): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage("Param markup: \"$markup\" is not markdown, html or @param");
+        new Param(markup: $markup);
     }
 
     public function testKindOfAType(): void
