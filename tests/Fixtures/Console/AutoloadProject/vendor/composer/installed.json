@@ -1,0 +1,8 @@
+{
+    "packages": [
+        {"name": "acme/vmod", "type": "silent-module", "install-path": "../acme/vmod"},
+        {"name": "acme/lib", "type": "library", "install-path": "../acme/lib"},
+        {"name": "acme/gone", "type": "silent-module", "install-path": "../acme/gone"},
+        {"name": "acme/nopath", "type": "silent-module"}
+    ]
+}

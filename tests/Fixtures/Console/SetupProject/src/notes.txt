@@ -1,0 +1,1 @@
+CoreSetup in a text file

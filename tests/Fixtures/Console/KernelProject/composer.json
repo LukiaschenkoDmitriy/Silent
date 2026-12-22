@@ -1,0 +1,1 @@
+{"name": "fixture/console-kernel", "autoload": {"psr-4": {"FixtureConsoleKernel\\": "src/"}}}

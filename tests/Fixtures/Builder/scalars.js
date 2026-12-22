@@ -1,0 +1,1 @@
+const a = {{ flag }}; const b = {{ nothing }}; const c = {{ list.1 }};

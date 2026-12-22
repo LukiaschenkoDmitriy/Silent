@@ -1,0 +1,1 @@
+{"name": "acme/lib", "type": "library", "autoload": {"psr-4": {"FixtureConsoleAutoloadLib\\": "src/"}}}

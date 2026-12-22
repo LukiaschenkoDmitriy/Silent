@@ -1,0 +1,1 @@
+{"name": "acme/late", "autoload": {"psr-4": {"FixtureFinderLate\\": "src/"}}}
