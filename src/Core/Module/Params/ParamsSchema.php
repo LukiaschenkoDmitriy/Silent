@@ -69,6 +69,10 @@ final class ParamsSchema
             fields: $kind['fields'] ?? null,
             class: $kind['class'] ?? null,
             choicesFrom: $attribute->choices !== null ? self::choices($class, $name, $attribute->choices) : null,
+            secret: $attribute->secret,
+            visible: $attribute->visible,
+            source: $attribute->source,
+            editor: $attribute->editor,
         );
     }
 
@@ -124,13 +128,15 @@ final class ParamsSchema
 
     /**
      * @param class-string<\BackedEnum> $enum
-     * @return array<string|int, string> value => label (the name of the case, in words)
+     * @return array<string|int, string> value => label: its label() when the enum has one, else the name of
+     *     the case in words
      */
     private static function options(string $enum): array
     {
         $options = [];
+        $labelled = method_exists($enum, 'label');
         foreach ($enum::cases() as $case) {
-            $options[$case->value] = self::words($case->name);
+            $options[$case->value] = $labelled ? (string) $case->label() : self::words($case->name);
         }
 
         return $options;

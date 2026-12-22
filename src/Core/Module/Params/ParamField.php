@@ -48,6 +48,14 @@ final class ParamField
         public readonly ?string $class = null,
         /** @var ?array{0: class-string, 1: string} where the choices come from (Param::$choices) */
         public readonly ?array $choicesFrom = null,
+        /** A secret (Param::$secret): a password field; its value is not given out */
+        public readonly bool $secret = false,
+        /** When clients show it (Param::$visible) */
+        public readonly ?string $visible = null,
+        /** Choices of the client (Param::$source) */
+        public readonly ?string $source = null,
+        /** An editor of the client (Param::$editor) */
+        public readonly ?string $editor = null,
     ) {}
 
     /** @return ?array<string|int, string> the values to pick from: an enum's, or Param::$choices asked now */
@@ -61,9 +69,13 @@ final class ParamField
         } catch (\Throwable) {
             return [];
         }
+        // a list of values (['a', 'b']) is value => value; value => label otherwise, also when the
+        // values are numbers (chat ids: PHP makes their keys ints)
+        $choices = is_iterable($choices) ? (is_array($choices) ? $choices : iterator_to_array($choices)) : [];
+        $list = array_is_list($choices);
         $options = [];
-        foreach (is_iterable($choices) ? $choices : [] as $value => $label) {
-            $options[is_int($value) && is_string($label) ? $label : $value] = (string) $label;
+        foreach ($choices as $value => $label) {
+            $options[$list && is_string($label) ? $label : $value] = (string) $label;
         }
 
         return $options;
@@ -89,6 +101,10 @@ final class ParamField
             'max' => $this->max,
             'items' => $this->items?->toArray(),
             'fields' => $this->fields !== null ? array_map(static fn (ParamField $f): array => $f->toArray(), $this->fields) : null,
+            'secret' => $this->secret ?: null,
+            'visible' => $this->visible,
+            'source' => $this->source,
+            'editor' => $this->editor,
         ], static fn (mixed $value, string $key): bool => $value !== null || $key === 'default' && $hasDefault, ARRAY_FILTER_USE_BOTH);
     }
 }

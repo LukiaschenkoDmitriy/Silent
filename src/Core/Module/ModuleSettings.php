@@ -86,8 +86,20 @@ final class ModuleSettings
     {
         $class = $module::settingsClass() ?? throw new \LogicException(sprintf('%s has no settings (Module::settingsClass())', $module));
         $store = self::store() ?? throw new \RuntimeException(sprintf('No database to keep settings in: set %s', Database::ENV));
+        // a secret given empty or not given (a client does not know it: describe() leaves it out, and
+        // a form leaves out what is at its default) keeps the one kept: only a new value changes it,
+        // reset() forgets it
+        $stored = self::stored($module);
+        foreach (self::secrets($class) as $name) {
+            if (($settings[$name] ?? null) === null || $settings[$name] === '') {
+                unset($settings[$name]);
+            }
+            if (!isset($settings[$name]) && isset($stored[$name]) && $stored[$name] !== '') {
+                $settings[$name] = $stored[$name];
+            }
+        }
         if ($merge) {
-            $settings = $settings + self::stored($module);
+            $settings = $settings + $stored;
         }
         $kept = ParamsMapper::normalize($class, $settings);
         $store->saveSettings($module, $kept === [] ? null : $kept);
@@ -105,7 +117,7 @@ final class ModuleSettings
      * The settings of a module as JSON describes them: each field (ParamsSchema) with its value now
      *
      * @param class-string<ModuleInterface> $module
-     * @return ?array{fields: list<array<string, mixed>>, values: array<string, mixed>, stored: array<string, mixed>}
+     * @return ?array{fields: list<array<string, mixed>>, values: array<string, mixed>, stored: array<string, mixed>, secrets?: array<string, bool>} a secret: null in values, left out of stored, whether it is set in secrets
      */
     public static function describe(string $module): ?array
     {
@@ -119,7 +131,29 @@ final class ModuleSettings
         } catch (InvalidParamsException) {
             $values = $stored;
         }
+        // a secret is not given out: whether it is set, in secrets
+        $secrets = [];
+        foreach (self::secrets($class) as $name) {
+            $secrets[$name] = isset($stored[$name]) && $stored[$name] !== '';
+            if (array_key_exists($name, $values)) {
+                $values[$name] = null;
+            }
+            unset($stored[$name]);
+        }
 
-        return ['fields' => ParamsSchema::describe($class), 'values' => $values, 'stored' => $stored];
+        return ['fields' => ParamsSchema::describe($class), 'values' => $values, 'stored' => $stored] + ($secrets !== [] ? ['secrets' => $secrets] : []);
+    }
+
+    /** @return list<string> the names of the secret settings of a class (Param::$secret) */
+    private static function secrets(string $class): array
+    {
+        $names = [];
+        foreach (ParamsSchema::fields($class) as $field) {
+            if ($field->secret) {
+                $names[] = $field->name;
+            }
+        }
+
+        return $names;
     }
 }

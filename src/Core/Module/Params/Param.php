@@ -34,5 +34,30 @@ final class Param
          * a list; the value is not limited to them
          */
         public readonly ?string $choices = null,
-    ) {}
+        /**
+         * A secret (a token, a password): clients show a password field, and the settings of a module
+         * are given out without its value (ModuleSettings::describe()); saving it empty keeps the one kept
+         */
+        public readonly bool $secret = false,
+        /**
+         * When clients show it, by another param of the same params: "does=link" (that value),
+         * "does=scenario|link" (one of them), "wait" (on, not empty), "!wait" (off, empty).
+         * A hidden one keeps its value; it is only a matter of the form
+         */
+        public readonly ?string $visible = null,
+        /**
+         * The values to pick from are of the client, not of the module: "scenarios" (the scenarios of
+         * the CRM). A client that has none shows a plain field
+         */
+        public readonly ?string $source = null,
+        /**
+         * An editor of its own for a text, if the client has one: "message" (a message with formatting:
+         * a toolbar, and how it will look by the params format, buttons, imageUrl, screenshot)
+         */
+        public readonly ?string $editor = null,
+    ) {
+        if ($visible !== null && !preg_match('/^!?[A-Za-z_]\w*(=[^|]+(\|[^|]+)*)?$/', $visible)) {
+            throw new \LogicException("Param visible: \"$visible\" is not name, !name, name=value or name=a|b");
+        }
+    }
 }
