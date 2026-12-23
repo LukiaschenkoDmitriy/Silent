@@ -24,6 +24,8 @@ final class CoreSetupEdgeTest extends TestCase
     /** @var list<string> what the connection was asked to do */
     private array $log = [];
     private ?string $hub;
+    /** @var array<string, mixed> alwaysMatch of the last session opened */
+    private array $opened = [];
 
     protected function setUp(): void
     {
@@ -34,6 +36,7 @@ final class CoreSetupEdgeTest extends TestCase
     protected function tearDown(): void
     {
         CoreSetup::overrideOptions(null);
+        CoreSetup::patchCapabilities(null);
         MemorySetup::$connection = null;
         Env::set(Env::HUB, $this->hub ?? '');
     }
@@ -52,8 +55,9 @@ final class CoreSetupEdgeTest extends TestCase
 
             return $this->connection($s->sessionId);
         });
-        $connection->method('open')->willReturnCallback(function () use ($state): Session {
+        $connection->method('open')->willReturnCallback(function (\Silent\Core\DTO\Capabilities\Capabilities $capabilities) use ($state): Session {
             $this->log[] = 'open';
+            $this->opened = $capabilities->toArray()['alwaysMatch'];
             $state['session'] = 'NEW';
 
             return new Session(sessionId: 'NEW');
@@ -182,5 +186,17 @@ final class CoreSetupEdgeTest extends TestCase
 
         self::assertNull($setup->getModule(\Tests\Fixtures\Core\CapsModule::class));
         self::assertInstanceOf(\Tests\Fixtures\Module\ModuleFixture\ModuleFixture::class, $setup->getModule(\Tests\Fixtures\Module\ModuleFixture\ModuleFixture::class));
+    }
+
+    public function testCapabilitiesGivenForTheNextSessionsAreOnTopUntilDropped(): void
+    {
+        CoreSetup::patchCapabilities(\Silent\Core\DTO\Capabilities\CapabilitiesPatch::fromArray(['args' => ['--lang=uk'], 'pageLoadStrategy' => 'eager']));
+        $this->webdriver(0);
+        self::assertSame('eager', $this->opened['pageLoadStrategy'] ?? null);
+        self::assertContains('--lang=uk', $this->opened['goog:chromeOptions']['args'] ?? []);
+
+        CoreSetup::patchCapabilities(null);
+        $this->webdriver(0);
+        self::assertArrayNotHasKey('pageLoadStrategy', $this->opened);
     }
 }

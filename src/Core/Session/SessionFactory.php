@@ -3,6 +3,7 @@
 namespace Silent\Core\Session;
 
 use Silent\Core\DTO\Capabilities\Capabilities;
+use Silent\Core\DTO\Capabilities\CapabilitiesPatch;
 use Silent\Core\Env\Env;
 use Silent\Core\EventDispatcher\SEventDispatcher;
 use Silent\Core\Module\ModuleInterface;
@@ -17,9 +18,10 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  * Creates a session the way a Setup does, without a Setup:
  *
  *   1. every module adds its capabilities (ModuleInterface::capabilities)
- *   2. BeforeCreateSessionEvent
- *   3. the session is created
- *   4. AfterCreateSessionEvent: modules apply what needs a session (CDP overrides, scripts)
+ *   2. the patch, if one is given (capabilities a client gave for this session: they win)
+ *   3. BeforeCreateSessionEvent
+ *   4. the session is created
+ *   5. AfterCreateSessionEvent: modules apply what needs a session (CDP overrides, scripts)
  *
  *   $webdriver = (new SessionFactory())->create(SessionFactory::chromeCapabilities(), [FingerprintSync::class]);
  *
@@ -41,7 +43,7 @@ final class SessionFactory
     }
 
     /** @param iterable<ModuleInterface|class-string<ModuleInterface>> $modules */
-    public function create(Capabilities $capabilities, iterable $modules = []): WebDriver
+    public function create(Capabilities $capabilities, iterable $modules = [], ?CapabilitiesPatch $patch = null): WebDriver
     {
         $dispatcher = $this->dispatcher ?? new SEventDispatcher();
 
@@ -55,6 +57,7 @@ final class SessionFactory
             }
             $module::capabilities($capabilities);
         }
+        $patch?->applyTo($capabilities);
 
         $dispatcher->dispatch(new BeforeCreateSessionEvent($capabilities));
 

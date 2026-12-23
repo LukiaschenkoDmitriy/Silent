@@ -8,6 +8,7 @@ use Silent\Core\Env\Env;
 use Silent\Core\Project;
 use Silent\Core\Session\SessionFactory;
 use Silent\Core\DTO\Capabilities\Capabilities;
+use Silent\Core\DTO\Capabilities\CapabilitiesPatch;
 use Silent\Core\Module\ModuleInterface;
 use Silent\Core\Module\ModuleRegistry;
 use Silent\Core\Registry\RegistryInterface;
@@ -31,6 +32,9 @@ abstract class CoreSetup implements SetupInterface {
     /** Flags that replace the SetupOptions attribute (core:run --new, --existing, --replace) */
     private static ?int $optionsOverride = null;
 
+    /** Capabilities given for the next sessions of the Setup, on top of its own and its modules' */
+    private static ?CapabilitiesPatch $capabilitiesPatch = null;
+
     /** Hub URL: SILENT_HUB (.env), null for http://localhost:4444 */
     public function hub(): ?string
     {
@@ -41,6 +45,15 @@ abstract class CoreSetup implements SetupInterface {
     public static function overrideOptions(?int $flags): void
     {
         self::$optionsOverride = $flags;
+    }
+
+    /**
+     * Capabilities for the sessions created from now on (a client gave them: POST /sessions), put on top of
+     * capabilities() and of the modules; null drops them. A session reused (SetupOptions) keeps its own.
+     */
+    public static function patchCapabilities(?CapabilitiesPatch $patch): void
+    {
+        self::$capabilitiesPatch = $patch;
     }
 
     public function setWebDriver(WebDriverInterface $webdriver): WebDriverInterface
@@ -108,7 +121,7 @@ abstract class CoreSetup implements SetupInterface {
 
     private function createSession(WebDriverConnectionInterface $connection): WebDriver
     {
-        return (new SessionFactory($this->dispatcher, $connection))->create($this->capabilities(), $this->moduleRegistry->all());
+        return (new SessionFactory($this->dispatcher, $connection))->create($this->capabilities(), $this->moduleRegistry->all(), self::$capabilitiesPatch);
     }
 
     /** Chrome, browserVersion from SILENT_BROWSER_VERSION (picks the node); override to add options */
