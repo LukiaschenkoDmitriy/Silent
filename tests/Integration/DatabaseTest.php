@@ -67,8 +67,29 @@ final class DatabaseTest extends TestCase
             $connection = Database::entityManager()->getConnection();
             $connection->delete('silent_setup_module', ['project' => $this->project]);
             $connection->delete('silent_installed_module', ['project' => $this->project]);
+            $connection->delete('silent_module_setting', ['project' => $this->project]);
             Database::entityManager()->clear();
         }
+    }
+
+    public function testWhatAnotherProcessSavedIsSeenByALongOne(): void
+    {
+        // a long process (the Telegram bot) reads the settings once: its entity manager keeps the row
+        $this->store->saveSettings('A\\Module', ['allowedChats' => []]);
+        self::assertSame(['allowedChats' => []], $this->store->settings('A\\Module'));
+
+        // another process (the CRM through the API) saves them: straight in the table
+        Database::entityManager()->getConnection()->update(
+            'silent_module_setting',
+            ['settings' => json_encode(['allowedChats' => ['42']])],
+            ['project' => $this->project, 'module' => 'A\\Module'],
+        );
+        self::assertSame(['allowedChats' => ['42']], $this->store->settings('A\\Module'));
+
+        // the same for the state of a module in a Setup
+        $this->store->turn('Setup', 'A\\Module', true);
+        Database::entityManager()->getConnection()->update('silent_setup_module', ['enabled' => 0], ['project' => $this->project, 'module' => 'A\\Module']);
+        self::assertFalse($this->store->setupModule('Setup', 'A\\Module')?->enabled);
     }
 
     public function testInstalledModules(): void

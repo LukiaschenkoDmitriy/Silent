@@ -33,12 +33,12 @@ final class ModuleStore implements SettingsStore
     /** @return list<InstalledModule> */
     public function installed(): array
     {
-        return $this->em->getRepository(InstalledModule::class)->findBy(['project' => $this->project], ['class' => 'ASC']);
+        return $this->fresh($this->em->getRepository(InstalledModule::class)->findBy(['project' => $this->project], ['class' => 'ASC']));
     }
 
     public function findInstalled(string $class): ?InstalledModule
     {
-        return $this->em->getRepository(InstalledModule::class)->findOneBy(['project' => $this->project, 'class' => $class]);
+        return $this->fresh($this->em->getRepository(InstalledModule::class)->findOneBy(['project' => $this->project, 'class' => $class]));
     }
 
     public function saveInstalled(string $class, string $source, ?string $package = null, ?string $version = null, ?string $path = null): InstalledModule
@@ -95,7 +95,27 @@ final class ModuleStore implements SettingsStore
 
     private function settingRow(string $module): ?ModuleSetting
     {
-        return $this->em->getRepository(ModuleSetting::class)->findOneBy(['project' => $this->project, 'module' => $module]);
+        return $this->fresh($this->em->getRepository(ModuleSetting::class)->findOneBy(['project' => $this->project, 'module' => $module]));
+    }
+
+    /**
+     * The rows as the database has them now. The entity manager is one per process and keeps the rows
+     * it read: a long process (the bot, the API) would see the settings of its start, not what another
+     * process (the CRM, a command) saved since.
+     *
+     * @template T of object|list<object>|null
+     * @param T $rows
+     * @return T
+     */
+    private function fresh(object|array|null $rows): object|array|null
+    {
+        foreach (is_array($rows) ? $rows : ($rows !== null ? [$rows] : []) as $row) {
+            if ($this->em->contains($row)) {
+                $this->em->refresh($row);
+            }
+        }
+
+        return $rows;
     }
 
     /** @return list<SetupModule> of one Setup, or of all when null */
@@ -103,12 +123,12 @@ final class ModuleStore implements SettingsStore
     {
         $criteria = ['project' => $this->project] + ($setup !== null ? ['setup' => $setup] : []);
 
-        return $this->em->getRepository(SetupModule::class)->findBy($criteria, ['setup' => 'ASC', 'position' => 'ASC', 'id' => 'ASC']);
+        return $this->fresh($this->em->getRepository(SetupModule::class)->findBy($criteria, ['setup' => 'ASC', 'position' => 'ASC', 'id' => 'ASC']));
     }
 
     public function setupModule(string $setup, string $module): ?SetupModule
     {
-        return $this->em->getRepository(SetupModule::class)->findOneBy(['project' => $this->project, 'setup' => $setup, 'module' => $module]);
+        return $this->fresh($this->em->getRepository(SetupModule::class)->findOneBy(['project' => $this->project, 'setup' => $setup, 'module' => $module]));
     }
 
     /**
