@@ -8,6 +8,7 @@ use Silent\Console\Support\SetupFinder;
 use Silent\Core\Database\Database;
 use Silent\Core\DI\Container;
 use Silent\Core\DI\ContainerLoader;
+use Silent\Core\Module\BaseModule;
 use Silent\Core\Module\ModuleStore;
 use Silent\Core\Project;
 use Symfony\Component\Console\Application;
@@ -177,8 +178,14 @@ final class ConsoleKernel
 
         try {
             $store = ModuleStore::forProject();
-            // module:on needs an installed module: installed ones cover every module turned on
             $classes = array_map(static fn ($m): string => $m->class, $store->installed());
+            // those of modules/ are turned on with nothing to install, by a space too
+            array_push($classes, ...array_map(static fn ($m): string => $m->module, array_filter($store->setupModules(), static fn ($m): bool => $m->enabled)));
+            foreach ((new ModuleFinder($this->projectDir))->find() as $info) {
+                if ($info->error === null && BaseModule::is($info->class)) {
+                    $classes[] = $info->class;
+                }
+            }
         } catch (\Throwable $e) {
             $this->warnings[] = 'Module tables unreadable (bin/silent db:migrate?), commands of all modules loaded: ' . $e->getMessage();
             return null;

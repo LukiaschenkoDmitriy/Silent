@@ -95,6 +95,14 @@ class Module implements ModuleInterface {
         return Project::varDir($name, $create);
     }
 
+    /** varDir() that every space shares: for what the computer has once */
+    public static function sharedDir(?string $name = null, bool $create = false): string
+    {
+        $name ??= strtolower((string) preg_replace('/(?<!^)[A-Z]/', '-$0', (new \ReflectionClass(static::class))->getShortName()));
+
+        return Project::sharedDir($name, $create);
+    }
+
     /** A line on stderr, prefixed with the module name: stdout stays free for the output of the setup */
     protected static function log(string $message): void
     {

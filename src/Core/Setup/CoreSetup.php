@@ -35,6 +35,20 @@ abstract class CoreSetup implements SetupInterface {
     /** Capabilities given for the next sessions of the Setup, on top of its own and its modules' */
     private static ?CapabilitiesPatch $capabilitiesPatch = null;
 
+    /** What the Setup is called where its sessions and modules are kept */
+    public static function key(): string
+    {
+        return static::class;
+    }
+
+    /** Flags of SetupOptions: how it gets its session */
+    public static function options(): int
+    {
+        $attributes = (new \ReflectionClass(static::class))->getAttributes(SetupOptions::class);
+
+        return count($attributes) === 1 ? $attributes[0]->newInstance()->flags : 0;
+    }
+
     /** Hub URL: SILENT_HUB (.env), null for http://localhost:4444 */
     public function hub(): ?string
     {
@@ -66,20 +80,18 @@ abstract class CoreSetup implements SetupInterface {
     {
         if (isset($this->webdriver)) return $this->webdriver;
 
-        $class = new \ReflectionClass(static::class);
-        $attributes = $class->getAttributes(SetupOptions::class);
-        $flags = self::$optionsOverride ?? (count($attributes) === 1 ? $attributes[0]->newInstance()->flags : 0);
+        $flags = self::$optionsOverride ?? static::options();
 
         // only the session this Setup created before: never one of another program on the grid
         $connection = $this->connection();
-        $owned = $connection->ownedBy(static::class);
+        $owned = $connection->ownedBy(static::key());
         $own = $owned !== null ? new WebDriver($connection->withSession($owned->session)) : null;
 
         if ($flags & SetupOptions::ONLY_REUSE) {
             if ($own === null) {
                 throw new \RuntimeException(sprintf(
                     'No open session of %s on %s (SetupOptions::ONLY_REUSE): run it once without it, it records the session it creates',
-                    static::class,
+                    static::key(),
                     $connection->hub(),
                 ));
             }
@@ -93,7 +105,7 @@ abstract class CoreSetup implements SetupInterface {
         }
 
         $webdriver = $this->createSession($connection);
-        $webdriver->getConnection()->own(static::class);
+        $webdriver->getConnection()->own(static::key());
 
         return $this->setWebDriver($webdriver);
     }

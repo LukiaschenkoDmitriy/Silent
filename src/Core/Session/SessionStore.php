@@ -88,11 +88,11 @@ final class SessionStore
         return $row === false ? null : $this->hydrate($row);
     }
 
-    /** @return ?Row the session of $owner in $project on $hub */
+    /** @return ?Row the last session $owner created in $project on $hub */
     public function owned(string $project, string $hub, string $owner): ?array
     {
         $row = $this->db->fetchAssociative(
-            sprintf('SELECT * FROM %s WHERE project = ? AND hub = ? AND owner = ? ORDER BY created_at DESC', self::TABLE),
+            sprintf('SELECT * FROM %s WHERE project = ? AND hub = ? AND owner = ? ORDER BY created_at DESC, id LIMIT 1', self::TABLE),
             [$project, $hub, $owner],
         );
 
@@ -141,13 +141,13 @@ final class SessionStore
         $this->db->update(self::TABLE, ['node' => $node, 'started_at' => $startedAt, 'synced_at' => new \DateTimeImmutable()], ['id' => $id], self::TYPES);
     }
 
-    /** Makes $id the session of $owner in $project on $hub: one session per owner */
+    /**
+     * $owner created $id. It can have several open: owned() gives the last one, each keeps its Setup
+     * (what its modules may do in it is asked by that)
+     */
     public function setOwner(string $id, string $project, string $hub, string $owner): void
     {
-        $this->db->transactional(function (Connection $db) use ($id, $project, $hub, $owner): void {
-            $db->update(self::TABLE, ['owner' => null], ['project' => $project, 'hub' => $hub, 'owner' => $owner]);
-            $db->update(self::TABLE, ['project' => $project, 'owner' => $owner], ['id' => $id]);
-        });
+        $this->db->update(self::TABLE, ['project' => $project, 'owner' => $owner], ['id' => $id, 'hub' => $hub]);
     }
 
     public function remove(string $id): void

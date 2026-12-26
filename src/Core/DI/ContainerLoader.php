@@ -7,6 +7,7 @@ use Silent\Core\Database\Database;
 use Silent\Core\Module\ModuleInterface;
 use Silent\Core\Module\ModuleStore;
 use Silent\Core\Project;
+use Silent\Core\Setup\CoreSetup;
 use Silent\Core\Setup\SetupInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -40,14 +41,15 @@ class ContainerLoader implements ContainerLoaderInterface {
             throw new \InvalidArgumentException(sprintf("Class %s not implements SetupInterface", $setupClass));
         }
 
-        $setupDir = dirname((new \ReflectionClass($setupClass))->getFileName(), 2);
+        $core = is_subclass_of($setupClass, CoreSetup::class);
+        $setupDir = $core ? $setupClass::projectDir() : dirname((new \ReflectionClass($setupClass))->getFileName(), 2);
         // both names: webdriver.project_dir (Setup) and silent.project_dir (bin/silent)
         $builder->setParameter("webdriver.project_dir", $setupDir);
         $builder->setParameter("silent.project_dir", $setupDir);
 
         static::loadServices($builder, $setupDir);
 
-        $modules = static::withDatabase($setupClass, $setupDir, $setupClass::modules($builder));
+        $modules = static::withDatabase($core ? $setupClass::key() : $setupClass, $setupDir, $setupClass::modules($builder));
 
         foreach ($modules as $moduleClass => $params) {
             $notParams = is_int($moduleClass);
@@ -72,7 +74,7 @@ class ContainerLoader implements ContainerLoaderInterface {
 
     /**
      * Setup::modules() with the modules turned on/off for the Setup in the database (module:on, module:off).
- * A module turned on counts only when it is installed (module:install).
+     * A module turned on counts only when it is installed (module:install), or lies in modules/.
      * Without a database (no SILENT_DATABASE_URL) the code alone decides; when the database fails, the
      * Setup still runs with the modules of its code, and the reason goes to stderr.
      *
@@ -94,7 +96,7 @@ class ContainerLoader implements ContainerLoaderInterface {
             $rows = [];
             foreach ($store->setupModules($setupClass) as $row) {
                 // on only counts for an installed module; one of the code still runs, with the params of the code
-                if ($row->enabled && !in_array($row->module, $installed, true)) {
+                if ($row->enabled && !in_array($row->module, $installed, true) && !self::isLocal($row->module, $projectDir)) {
                     fwrite(STDERR, sprintf("[Silent] Module %s is on for %s but not installed: %s (bin/silent module:install)%s", $row->module, $setupClass, in_array($row->module, $inCode, true) ? 'its database settings ignored' : 'skipped', PHP_EOL));
                     continue;
                 }
@@ -116,6 +118,15 @@ class ContainerLoader implements ContainerLoaderInterface {
         }
 
         return $merged;
+    }
+
+    /** Whether the module lies in modules/ of the project: there for all its Setups, with nothing to install */
+    public static function isLocal(string $moduleClass, string $projectDir): bool
+    {
+        $file = class_exists($moduleClass) ? (new \ReflectionClass($moduleClass))->getFileName() : false;
+        $modules = realpath($projectDir . '/modules');
+
+        return $file !== false && $modules !== false && str_starts_with((string) realpath($file), $modules . '/');
     }
 
     public static function loadServices(ContainerBuilder $builder, string $dir): void

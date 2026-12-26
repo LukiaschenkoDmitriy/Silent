@@ -31,13 +31,13 @@ class WebDriverDBConnection extends AbstractWebDriverConnection
         return $this->store;
     }
 
-    /** The table in step with the grid: what sessions() returns */
+    /** Those seen from the space of the project (Project::sees()): the sessions of another are not there for it */
     public function sessions(): array
     {
-        return $this->sync();
+        return array_values(array_filter($this->sync(), static fn (SessionInfo $info): bool => Project::sees($info->project)));
     }
 
-    /** @return list<SessionInfo> the open sessions of the hub, from the table after it is brought in step */
+    /** @return list<SessionInfo> every open session of the hub, of all spaces, from the table after it is brought in step */
     public function sync(): array
     {
         $grid = [];

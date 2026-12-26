@@ -7,6 +7,7 @@ use Silent\Core\Database\Database;
 use Silent\Core\Database\Entity\InstalledModule;
 use Silent\Core\Database\Entity\ModuleSetting;
 use Silent\Core\Database\Entity\SetupModule;
+use Silent\Core\Database\Entity\StoredSetup;
 use Silent\Core\Project;
 
 /**
@@ -21,29 +22,32 @@ final class ModuleStore implements SettingsStore
 
     public function __construct(
         private readonly EntityManagerInterface $em,
+        /** Whose Setups and settings: a space has its own */
         public readonly string $project,
+        /** The project the modules are installed in, for all its spaces; null: $project */
+        private readonly ?string $base = null,
     ) {}
 
     /** The store of the current project (Project::key()) in the database of SILENT_DATABASE_URL */
     public static function forProject(): self
     {
-        return new self(Database::entityManager(), Project::key());
+        return new self(Database::entityManager(), Project::key(), Project::baseKey());
     }
 
     /** @return list<InstalledModule> */
     public function installed(): array
     {
-        return $this->fresh($this->em->getRepository(InstalledModule::class)->findBy(['project' => $this->project], ['class' => 'ASC']));
+        return $this->fresh($this->em->getRepository(InstalledModule::class)->findBy(['project' => $this->base ?? $this->project], ['class' => 'ASC']));
     }
 
     public function findInstalled(string $class): ?InstalledModule
     {
-        return $this->fresh($this->em->getRepository(InstalledModule::class)->findOneBy(['project' => $this->project, 'class' => $class]));
+        return $this->fresh($this->em->getRepository(InstalledModule::class)->findOneBy(['project' => $this->base ?? $this->project, 'class' => $class]));
     }
 
     public function saveInstalled(string $class, string $source, ?string $package = null, ?string $version = null, ?string $path = null): InstalledModule
     {
-        $module = $this->findInstalled($class) ?? new InstalledModule($this->project, $class, $source);
+        $module = $this->findInstalled($class) ?? new InstalledModule($this->base ?? $this->project, $class, $source);
         $module->source = $source;
         $module->package = $package;
         $module->version = $version;
@@ -55,14 +59,16 @@ final class ModuleStore implements SettingsStore
         return $module;
     }
 
-    /** Forgets the module: its installation, its settings and its state in every Setup */
+    /** Forgets the module: its installation, its settings and its state in every Setup, in the spaces too */
     public function removeInstalled(string $class): void
     {
-        foreach ($this->em->getRepository(SetupModule::class)->findBy(['project' => $this->project, 'module' => $class]) as $row) {
-            $this->em->remove($row);
-        }
-        if (($setting = $this->settingRow($class)) !== null) {
-            $this->em->remove($setting);
+        $base = $this->base ?? $this->project;
+        foreach ([SetupModule::class, ModuleSetting::class] as $entity) {
+            foreach ($this->em->getRepository($entity)->findBy(['module' => $class]) as $row) {
+                if ($row->project === $base || str_starts_with($row->project, $base . '#')) {
+                    $this->em->remove($row);
+                }
+            }
         }
         if (($module = $this->findInstalled($class)) !== null) {
             $this->em->remove($module);
@@ -197,6 +203,29 @@ final class ModuleStore implements SettingsStore
         }
 
         return $modules;
+    }
+
+    /** @return list<StoredSetup> the Setups made here, without code (Setup\DatabaseSetup), by name */
+    public function setups(): array
+    {
+        return $this->fresh($this->em->getRepository(StoredSetup::class)->findBy(['project' => $this->project], ['name' => 'ASC']));
+    }
+
+    public function saveSetup(StoredSetup $setup): void
+    {
+        $setup->updatedAt = new \DateTimeImmutable();
+        $this->em->persist($setup);
+        $this->em->flush();
+    }
+
+    /** With what is turned on in it */
+    public function removeSetup(StoredSetup $setup): void
+    {
+        foreach ($this->setupModules($setup->name) as $row) {
+            $this->em->remove($row);
+        }
+        $this->em->remove($setup);
+        $this->em->flush();
     }
 
     private function nextPosition(string $setup): int
